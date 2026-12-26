@@ -1571,7 +1571,8 @@ Redesigned:
                   alpha, since glass under a layer brought back from opacity 0 is not drawn again. The Library's and the
                   playlist's dock (Kit/SGRSearchDock.m) hides the field's glass the same way. The dock adds to a list's bottom
                   inset only what it needs above the safe area, which holds the mini player's or the keyboard's room, and works
-                  it out again when that changes (adjustedContentInsetDidChange). The results'
+                  it out again when that changes (adjustedContentInsetDidChange). The filter chips move up only by
+                  what the header still keeps for the field's row: nothing on 9.1.90 and 9.2.10, whose stack closes it. The results'
                   section headings have the 22 pt of the other pages, and "More releases" the page's margin (SearchResults.x).
                   The covers of the recents, the page typed into and the results page have the Kit's continuous corners, a
                   row's at the thumbnail radius and a carousel card's at the release cover's, and an artist's stays a

@@ -822,6 +822,15 @@ static UIScrollView *searchListIn(UIView *root) {
     return nil;
 }
 
+// The height the header still gives the row the field was in. Spotify's stack closes that row once the field is out
+// (0 on 9.2.10), and the chips under it have then moved up already.
+static CGFloat fieldRowRoom(SGRLegacySearchDock *dock) {
+    UIView *slot = dock.originalParent, *stack = dock.filterRow.superview;
+    if (!stack) return 0;
+    while (slot && slot.superview != stack) slot = slot.superview;
+    return slot ? CGRectGetHeight(slot.bounds) : 0;
+}
+
 static void adjustDockList(SGRLegacySearchDock *dock) {
     UIView *page = dock.page;
     if (!page || !dock.window) return;
@@ -832,7 +841,10 @@ static void adjustDockList(SGRLegacySearchDock *dock) {
     UIEdgeInsets current = list.contentInset;
     if (!dock.hasInset || !UIEdgeInsetsEqualToEdgeInsets(current, dock.appliedInset)) dock.baseInset = current;
     UIEdgeInsets target = dock.baseInset;
-    target.top -= dock.topRoom;
+    // With chips the list starts under them, else under the status bar.
+    UIView *chips = dock.filterRow;
+    BOOL chipsShown = chips && !chips.hidden && CGRectGetHeight(chips.bounds) > 1;
+    target.top -= chipsShown ? fieldRowRoom(dock) : dock.topRoom;
     if (!SGBelowiOS26()) {
         // The system search list starts at the window's top. Removing the old
         // header must still leave the first result below the status bar.
@@ -1303,7 +1315,7 @@ static BOOL dockSearch(UIViewController *header, UIView *row) {
         SGRRefreshSearchPresentation();
     }
     // The filter wrapper is an arranged sibling of the old field row. Slide
-    // it into the released top slot without reparenting or hiding the chips.
+    // it into what is left of that row's room without reparenting or hiding the chips.
     UIView *filters = SGRFindByIdentifier(root, SGRSearchFiltersIdentifier, &kFiltersKey);
     UIView *wrapper = filters.superview;
     if (wrapper && wrapper != dock.filterRow) {
@@ -1312,7 +1324,7 @@ static BOOL dockSearch(UIViewController *header, UIView *row) {
         dock.filterTransform = wrapper.transform;
     }
     if (wrapper) {
-        CGAffineTransform moved = CGAffineTransformTranslate(dock.filterTransform, 0, -MAX(0, dock.topRoom-8));
+        CGAffineTransform moved = CGAffineTransformTranslate(dock.filterTransform, 0, -fieldRowRoom(dock));
         if (!CGAffineTransformEqualToTransform(wrapper.transform, moved)) wrapper.transform = moved;
     }
     if (dock.tabSuspended) return YES;
