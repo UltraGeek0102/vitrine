@@ -6,6 +6,10 @@
 // past its edge, so those cells are built as they come into view and the scroll ends where the last one does. Right to
 // left, the row is left as it is, and so is the row of a page whose header has no Sort.
 //
+// Spotify sets a chip's cell to no transform each time it configures it, which it does again and again as the page
+// scrolls and its songs load, inside the collection view's own animation. Moved back in the layout after that, the chip
+// jumped by Sort's room and slid home each time. So a moved cell takes "no transform" as its moved place.
+//
 // Where the row is closed up (SGRPlaylistClosesCuration), nobody can scroll it, and it builds only the chips in its
 // width: it is as wide as all of them, so the ⋯ sheet finds Mix and Select in any language. The tiles of Select mode are
 // a row of the same class, which does scroll: it keeps the page's width.
@@ -14,7 +18,7 @@
 #import "Playlist.h"
 
 static const CGFloat kGap = 8;
-static char kSortKey;
+static char kSortKey, kMoveKey;
 static Class sRowClass;
 
 static BOOL sorts(UIView *cell) {
@@ -53,7 +57,9 @@ static void leaveOutSort(UICollectionView *row) {
     for (UICollectionViewCell *cell in row.visibleCells) {
         CGFloat x = cell.center.x - cell.bounds.size.width / 2;
         BOOL itself = inHeader && sorts(cell);
-        CGAffineTransform move = CGAffineTransformMakeTranslation(x > from + 0.5 ? -room : 0, 0);
+        BOOL moved = x > from + 0.5;
+        CGAffineTransform move = CGAffineTransformMakeTranslation(moved ? -room : 0, 0);
+        objc_setAssociatedObject(cell, &kMoveKey, moved ? @(-room) : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (!CGAffineTransformEqualToTransform(cell.transform, move)) cell.transform = move;
         if (cell.alpha != (itself ? 0 : 1)) cell.alpha = itself ? 0 : 1;
         cell.userInteractionEnabled = !itself;
@@ -67,8 +73,20 @@ void SGRPlaylistSortPlaced(UIView *curation) {
     });
 }
 
+%group SGRSortChipCell
+%hook ActionsBarChipCell
+- (void)setTransform:(CGAffineTransform)transform {
+    NSNumber *move = objc_getAssociatedObject(self, &kMoveKey);
+    if (move && CGAffineTransformIsIdentity(transform)) transform = CGAffineTransformMakeTranslation(move.doubleValue, 0);
+    %orig(transform);
+}
+%end
+%end
+
 %ctor {
     if (!SGRedesignedUI()) return;
     sRowClass = SGRSwiftClass(@"Reprise_ActionsBarKit", @"ActionsBarChipCollectionView");
     SGRPassView(sRowClass, ^(UIView *row) { leaveOutSort((UICollectionView *)row); });
+    Class cell = SGRSwiftClass(@"Reprise_ActionsBarKit", @"ActionsBarChipCell");
+    if (cell) %init(SGRSortChipCell, ActionsBarChipCell = cell);
 }
