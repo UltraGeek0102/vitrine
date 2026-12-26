@@ -1569,7 +1569,9 @@ Redesigned:
                   search field in the tab bar, a dock takes Spotify's field and Cancel in and draws the only glass: it clears
                   the field's own (on 9.2.10 the field is a glass view, on 9.1.90 it holds a pane) and hides Cancel through
                   alpha, since glass under a layer brought back from opacity 0 is not drawn again. The Library's and the
-                  playlist's dock (Kit/SGRSearchDock.m) hides the field's glass the same way. The results'
+                  playlist's dock (Kit/SGRSearchDock.m) hides the field's glass the same way. The dock adds to a list's bottom
+                  inset only what it needs above the safe area, which holds the mini player's or the keyboard's room, and works
+                  it out again when that changes (adjustedContentInsetDidChange). The results'
                   section headings have the 22 pt of the other pages, and "More releases" the page's margin (SearchResults.x).
                   The covers of the recents, the page typed into and the results page have the Kit's continuous corners, a
                   row's at the thumbnail radius and a carousel card's at the release cover's, and an artist's stays a

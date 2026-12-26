@@ -792,13 +792,15 @@ static void reconcileSearchTextPart(UIView *view) {
 // dock was up, that new value becomes the baseline rather than accumulating.
 static void restoreDockList(SGRLegacySearchDock *dock) {
     UIScrollView *list = dock.list;
-    if (list && dock.hasInset && UIEdgeInsetsEqualToEdgeInsets(list.contentInset, dock.appliedInset)) {
+    BOOL owned = dock.hasInset;
+    // Let go first: the list tells of the inset set below (adjustedContentInsetDidChange), which would put ours back.
+    dock.list = nil;
+    dock.hasInset = NO;
+    if (list && owned && UIEdgeInsetsEqualToEdgeInsets(list.contentInset, dock.appliedInset)) {
         BOOL atTop = fabs(list.contentOffset.y + list.adjustedContentInset.top) < 2;
         list.contentInset = dock.baseInset;
         if (atTop) list.contentOffset = CGPointMake(list.contentOffset.x, -list.adjustedContentInset.top);
     }
-    dock.list = nil;
-    dock.hasInset = NO;
 }
 
 static BOOL visibleIn(UIView *view, UIView *root) {
@@ -839,12 +841,12 @@ static void adjustDockList(SGRLegacySearchDock *dock) {
         CGFloat automaticTop = list.adjustedContentInset.top - current.top;
         target.top = MAX(target.top, safeTop - viewportTop - automaticTop);
     }
-    // The safe area may already include Spotify's tab bar or keyboard room.
-    // Replace that reservation with the actual dock's top, never add it twice.
+    // The safe area already holds the room for the tab bar and the mini player, or for the keyboard. Only what the
+    // dock needs above that is added, and none of it is taken away: the mini player stands higher than the dock.
     CGRect row = [dock convertRect:dock.bounds toView:list];
     CGFloat bottomRoom = MAX(0, CGRectGetMaxY(list.bounds) - CGRectGetMinY(row) + kDockGap);
     CGFloat automaticBottom = list.adjustedContentInset.bottom - current.bottom;
-    target.bottom = MAX(0, bottomRoom) - automaticBottom;
+    target.bottom = MAX(dock.baseInset.bottom, bottomRoom - automaticBottom);
     dock.appliedInset = target;
     dock.hasInset = YES;
     if (!UIEdgeInsetsEqualToEdgeInsets(current, target)) {
@@ -1511,6 +1513,18 @@ static void recordInputSlotWrite(SGRLegacySearchDock *dock, UITextView *text, CG
 %end
 %end
 
+// The safe area gets or loses the keyboard's room after the dock was laid out, and nothing lays the dock out again then:
+// the inset stayed worked out for the old one, and the list stopped about 240 pt short of its end or ran as far past it.
+%group SGRSearchDockList
+%hook SGRSearchList
+- (void)adjustedContentInsetDidChange {
+    %orig;
+    SGRLegacySearchDock *dock = sg_dock;
+    if (dock && !dock.layingOut && dock.list == (UIScrollView *)self) adjustDockList(dock);
+}
+%end
+%end
+
 %ctor {
     if (!SGRedesignedUI()) return;
     if (!SGHidden(SGRKeyBottomSearch)) {
@@ -1545,6 +1559,9 @@ static void recordInputSlotWrite(SGRLegacySearchDock *dock, UITextView *text, CG
     if (header) {
         %init(SGRSearchHeaderLifecycle, _TtC18Search_FeatureImpl20HeaderViewController = header);
     }
+    Class list = SGRSwiftClass(@"Search_FeatureImpl", @"TouchCancellingCollectionView");
+    if (list) { %init(SGRSearchDockList, SGRSearchList = list); }
+    else SGLog(@"class Search_FeatureImpl TouchCancellingCollectionView not found, Search's lists can end short after the keyboard closes");
     Class container = NSClassFromString(@"_TtC13Search_ECMKitP33_4AAD529A9116A2BD7185A1FC1B0C084527MultilineSearchBarContainer");
     if (!container) SGLog(@"class Search_ECMKit MultilineSearchBarContainer not found, the results header's field is dressed from the header's passes only");
     SGRPassView(container, ^(UIView *v) {
