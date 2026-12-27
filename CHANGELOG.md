@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0-beta.30](https://github.com/My-Name-Is-Jeff/vitrine/compare/v1.0.0-beta.29...v1.0.0-beta.30) (2026-12-26)
+
+
+### Fixes
+
+* a wrong saved scene no longer keeps Spotify black and crashing ([#727](https://github.com/My-Name-Is-Jeff/vitrine/issues/727)) ([1e43aaa](https://github.com/My-Name-Is-Jeff/vitrine/commit/1e43aaa5c0332e90b21fcf787cb91925dd2dcb94))
+* **player:** the Water style opens with a font of your own ([#720](https://github.com/My-Name-Is-Jeff/vitrine/issues/720)) ([bd05437](https://github.com/My-Name-Is-Jeff/vitrine/commit/bd054370b03ac9251ae5331b6c3576a5e127ebdc))
+* **playlist:** the Select chip stays put while the page scrolls ([#729](https://github.com/My-Name-Is-Jeff/vitrine/issues/729)) ([3647930](https://github.com/My-Name-Is-Jeff/vitrine/commit/36479307a1e614ab54007ffc21a13bd321850c32))
+* **redesign:** Search titles stay above their cards ([#726](https://github.com/My-Name-Is-Jeff/vitrine/issues/726)) ([a3f2e15](https://github.com/My-Name-Is-Jeff/vitrine/commit/a3f2e157c304815aa8cb69725b747e8f07e74441))
+* **redesign:** Search's filter chips are below the clock with the field in the tab bar ([#731](https://github.com/My-Name-Is-Jeff/vitrine/issues/731)) ([310e72d](https://github.com/My-Name-Is-Jeff/vitrine/commit/310e72dc60e38e8cceb65be899027d1b1015eacb))
+* **redesign:** Search's lists scroll to their end with the field in the tab bar ([#730](https://github.com/My-Name-Is-Jeff/vitrine/issues/730)) ([e42f3fc](https://github.com/My-Name-Is-Jeff/vitrine/commit/e42f3fc35e24ce0b9cb0d7e04b9dda949e666de2))
+* UX tweaks: fewer pop-ups, clearer wording and better VoiceOver and Switch Control support ([#725](https://github.com/My-Name-Is-Jeff/vitrine/issues/725)) ([49645c9](https://github.com/My-Name-Is-Jeff/vitrine/commit/49645c98105d04808eb8c79ff6d697018cef9dab))
+
 ## [1.0.0-beta.29](https://github.com/My-Name-Is-Jeff/vitrine/compare/v1.0.0-beta.28...v1.0.0-beta.29) (2026-12-26)
 
 
