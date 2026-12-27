@@ -265,6 +265,12 @@ NSData *SGDJResampled(NSData *samples, double from, double to) {
     }];
 }
 
+// It goes in the queue or plays now. Once: a queue that did not take it gets the same songs.
+- (void)choose:(SGDJSet *)set {
+    if (set.draw) [_studio choose:set];
+    set.draw = nil;
+}
+
 // What the session needs now.
 - (void)look {
     if (_start || _ends || _taking || !_now.mine || !_now.plays || _now.paused) return;
@@ -288,6 +294,7 @@ NSData *SGDJResampled(NSData *samples, double from, double to) {
         if (self->_ends) { takeBack(); return; }
         if (left >= SGDJSetMinimum || next != self->_next || self->_start) return;   // NSNotFound as well
         self->_adding = self->_added = YES;
+        [self choose:next];
         [self->_studio add:next to:context replacing:NO done:^(BOOL added) {
             self->_adding = NO;
             if (!added && next == self->_next) self->_added = NO;
@@ -300,6 +307,7 @@ NSData *SGDJResampled(NSData *samples, double from, double to) {
     SGDJSet *next = _next;
     _adding = _added = YES;
     dispatch_block_t takeBack = [self takesBack];
+    [self choose:next];
     [_studio add:next to:_now.context replacing:YES done:^(BOOL added) {
         self->_adding = NO;
         if (next != self->_next) return;
@@ -436,7 +444,10 @@ NSData *SGDJResampled(NSData *samples, double from, double to) {
     SGDJSet *next = _next;
     _next = nil;
     _added = _replaces = NO;
-    if (next) [self start:start with:next];
+    if (next) {
+        [self choose:next];
+        [self start:start with:next];
+    }
     else if (!_picking) [self pick];
 }
 

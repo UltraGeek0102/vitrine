@@ -43,6 +43,12 @@ static NSString *const kLateCalm = @"late:calm", *const kLateLively = @"late:ene
 static BOOL isLate(NSString *subject) { return [subject hasPrefix:@"late:"]; }
 static NSString *lateOf(NSString *trait) { return [trait stringByReplacingOccurrencesOfString:SGDJTraitPrefix withString:@"late:"]; }
 static NSString *traitOf(NSString *late) { return [late stringByReplacingOccurrencesOfString:@"late:" withString:SGDJTraitPrefix]; }
+// Not years, a language or how many people play it: a mood is for a sound.
+static BOOL isOfMoods(NSString *subject) {
+    if (isLate(subject)) return NO;
+    for (NSString *what in @[@"year:", @"language:", @"played:"]) if ([subject hasPrefix:[SGDJTraitPrefix stringByAppendingString:what]]) return NO;
+    return YES;
+}
 static BOOL isKind(NSString *subject) { return [subject hasPrefix:@"kind:"]; }
 
 NSDictionary<NSString *, NSDictionary *> *SGDJToldAlso(NSDictionary<NSString *, NSDictionary *> *told, NSString *subject, NSString *name, SGDJWord word, double now) {
@@ -51,7 +57,7 @@ NSDictionary<NSString *, NSDictionary *> *SGDJToldAlso(NSDictionary<NSString *, 
     return all;
 }
 
-SGDJParts SGDJCounts = {.numbers = 1, .artist = 1, .likes = 1, .unsure = 1};
+SGDJParts SGDJCounts = {.numbers = 1, .artist = 1, .likes = 1, .unsure = 1, .session = 1};
 @implementation SGDJThought
 @end
 
@@ -88,6 +94,10 @@ static const double kLeftOut = -0.75;  // about five songs of an artist, all of 
 static const double kThought = 0.35;   // a score that the DJ says out loud
 static const double kLate = 0.3;        // what the late hour says for a calm song and against a lively one, until late plays say something else: less than a trait that was learned
 static const double kLeans = 0.1;       // a trait this far from nothing is looked for in songs
+static const double kBreak = 3600;     // seconds without a song that counts, after which it is another session
+static const double kMood = 1.2;       // how far a session goes from what was learned, as a deviation: more than any score, as few songs say it, and so little that one skip changes less than one song of a set
+static const double kMoodHalf = 10;    // songs after which one of the session counts half
+enum { kSession = 20 };                // the songs that count for it
 enum { kThoughtSongs = 5, kAlone = 3 };
 static const double kThere = 3600;     // seconds before a touch in which the listener was there too
 static const double kAway = 5400;      // but when nothing was touched for longer than this, they came back to a room that was empty
@@ -108,6 +118,8 @@ static const double kAway = 5400;      // but when nothing was touched for longe
     NSMutableSet<NSString *> *_met;                            // every song that something was written down of
     NSMutableArray<SGDJNote *> *_quick;   // skips in a row that can turn out to be a search, which counts for nothing
     BOOL _searches;
+    NSMutableArray<SGDJNote *> *_session;           // the last songs of the DJ's that counted, oldest first
+    NSDictionary<NSString *, SGDJScore *> *_mood;   // what they say, nil until that is worked out
     NSMutableArray<SGDJNote *> *_waits;   // songs that ended after kAlone others without a touch. They count once the listener shows that they are there
 }
 
@@ -131,6 +143,7 @@ static const double kAway = 5400;      // but when nothing was touched for longe
     _met = [NSMutableSet set];
     _quick = [NSMutableArray array];
     _waits = [NSMutableArray array];
+    _session = [NSMutableArray array];
     return self;
 }
 
@@ -143,6 +156,7 @@ static const double kAway = 5400;      // but when nothing was touched for longe
     _liking[subject] = nil;
     if (SGDJIsTrait(subject)) _scores[lateOf(subject)] = nil;   // the page shows one for both
     _forgot[subject] = @(now);
+    _mood = nil;
 }
 - (BOOL)hasPlayed:(NSString *)song { return song && [_played containsObject:song]; }
 
@@ -225,6 +239,42 @@ static void learn(BOOL heard, double weight, NSArray<SGDJScore *> *scores, NSArr
     return 1 / (1 + exp(-([_level meanAt:note.at] + sum * [_slope meanAt:note.at])));
 }
 
+#pragma mark - This session
+
+static void goesOn(NSMutableArray<SGDJNote *> *session, SGDJNote *note) {
+    if (note.at - note.lasted - session.lastObject.at > kBreak) [session removeAllObjects];
+    [session addObject:note];
+    if (session.count > kSession) [session removeObjectAtIndex:0];
+}
+
+// By trait, how much better or worse this session's songs went than the scores above expect of them. Those stay as they are.
+- (NSDictionary<NSString *, SGDJScore *> *)moodAt:(double)now {
+    NSMutableArray<SGDJNote *> *session = _session;
+    if (_quick.count && !_searches) {   // skipped just now: for good they count once it is clear that they are no search
+        session = [_session mutableCopy];
+        for (SGDJNote *note in _quick) goesOn(session, note);
+    }
+    if (now - session.lastObject.at > kBreak) return nil;
+    if (_mood) return _mood;
+    NSMutableDictionary<NSString *, SGDJScore *> *mood = [NSMutableDictionary dictionary];
+    NSUInteger since = session.count;
+    for (SGDJNote *note in session) {
+        since--;
+        double chance = [self chanceOf:note];
+        NSMutableArray<SGDJScore *> *scores = [NSMutableArray arrayWithObject:[SGDJScore start:log(chance / (1 - chance)) deviation:0 days:1]];   // what was expected, which does not move
+        NSMutableArray<NSNumber *> *parts = [NSMutableArray arrayWithObject:@1];
+        [self traitsOf:note each:^(NSString *subject, NSString *name, double part) {
+            if (!isOfMoods(subject) || note.at <= self->_forgot[subject].doubleValue) return;
+            [scores addObject:mood[subject] ?: (mood[subject] = [SGDJScore start:0 deviation:kMood days:1])];
+            [parts addObject:@(part)];
+        }];
+        BOOL heard = note.end == SGDJEndFinished;
+        double says = heard || note.heard < SGDJQuick ? 1 : SGDJSkipSays(note.heard, note.length);   // "not now" is what this is about
+        learn(heard, says * exp2(-(double)since / kMoodHalf), scores, parts);
+    }
+    return _mood = mood;
+}
+
 - (void)learn:(BOOL)heard from:(SGDJNote *)note {
     double weight = heard ? 1 : SGDJSkipSays(note.heard, note.length);
     [_overall ageTo:note.at];
@@ -236,6 +286,7 @@ static void learn(BOOL heard, double weight, NSArray<SGDJScore *> *scores, NSArr
         [scores addObject:score];
         [parts addObject:@(part)];
     }];
+    goesOn(_session, note);
     [_level ageTo:note.at];
     [_slope ageTo:note.at];
     learn(heard, 1, @[_level, _slope], @[@1, @(sumOf(scores, parts))]);
@@ -363,6 +414,7 @@ static BOOL touches(SGDJNote *note, NSInteger alone) {
 
 - (void)take:(SGDJNote *)note {
     if (note.what == SGDJNoteChoice) return;   // of no song, so nobody met one
+    _mood = nil;
     [self find:note];
     BOOL waits = [self waits:note];
     switch (note.what) {
@@ -487,6 +539,10 @@ static double doubtOf(SGDJScore *score, double most, double now) { return score 
     __block double sum = [self leanTo:note.traits late:late at:note.at];
     [self traitsOf:note each:^(NSString *subject, NSString *name, double part) {
         if (numbers[subject]) sum += 2 * (self->_told[subject] ? part / SGDJNumberCounts : part) * [self scoreFor:subject at:note.at];   // what the listener said counts in full
+    }];
+    NSDictionary<NSString *, SGDJScore *> *mood = SGDJCounts.session ? [self moodAt:note.at] : nil;
+    if (mood) [self traitsOf:note each:^(NSString *subject, NSString *name, double part) {
+        if (mood[subject] && !self->_told[subject]) sum += 2 * SGDJCounts.session * part * mood[subject]->mean;
     }];
     return sum;
 }

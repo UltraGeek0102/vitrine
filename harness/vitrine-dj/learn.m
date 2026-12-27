@@ -1033,6 +1033,92 @@ static void loves(void) {
 }
 
 // 14 songs that were looked at: one by an artist who is left out, two by one who is mostly skipped of whom one was let in, one that nothing is known of.
+// How the songs of this session went.
+static void thisSession(void) {
+    printf("\nThis session:\n");
+    SGDJParts counts = SGDJCounts;
+    NSString *const kCalm = [SGDJTraitPrefix stringByAppendingString:@"calm"], *const kEnergetic = [SGDJTraitPrefix stringByAppendingString:@"energetic"], *const kSpanish = @"sound:language:es";
+    SGDJNote *(^went)(double, NSString *, BOOL) = ^(double at, NSString *trait, BOOL ends) {
+        SGDJNote *one = played(at, [NSString stringWithFormat:@"%@%.0f", trait, at], ends ? 200 : 60);
+        one.lasted = one.heard;
+        one.traits = @[trait];
+        return one;
+    };
+    // What the session alone adds to the worth of a song.
+    double (^adds)(SGDJTaste *, NSString *, double) = ^(SGDJTaste *taste, NSString *trait, double at) {
+        SGDJNote *one = [SGDJNote new];
+        one.at = at;
+        one.kind = -1;
+        one.traits = @[trait];
+        double with = [taste worthOf:one late:NO];
+        SGDJCounts.session = 0;
+        double without = [taste worthOf:one late:NO];
+        SGDJCounts = counts;
+        return with - without;
+    };
+    NSMutableArray<SGDJNote *> *before = [NSMutableArray array], *notes = [NSMutableArray array];
+    for (int i = 0; i < 60; i++) [before addObject:went(kStart - 3 * kDay + 300 * i, i % 2 ? kCalm : kEnergetic, i % 4 > 1)];   // half of each
+    [notes addObjectsFromArray:before];
+    for (int i = 0; i < 10; i++) [notes addObject:went(kStart + 300 * i, i % 2 ? kCalm : kEnergetic, i % 2)];
+    double now = notes.lastObject.at;
+    SGDJTaste *taste = tasteOf(notes);
+    CHECK(adds(taste, kCalm, now) > 0.3 && adds(taste, kEnergetic, now) < -0.3, "calm songs were heard to the end and energetic ones skipped, so for now it is more calm ones (%+.2f, %+.2f)", adds(taste, kCalm, now), adds(taste, kEnergetic, now));
+    SGDJTaste *hasty = tasteOf(notes);
+    double held = adds(hasty, kCalm, now), scored = [hasty leanTo:@[kCalm] late:NO at:now + 10];
+    for (int i = 0; i < 2; i++) {
+        SGDJNote *skip = went(now + 5 * (i + 1), kCalm, NO);
+        skip.heard = skip.lasted = 5;
+        [hasty take:skip];
+    }
+    CHECK(adds(hasty, kCalm, now + 10) < held - 0.2 && [hasty leanTo:@[kCalm] late:NO at:now + 10] == scored, "two quick skips count for it at once, and for good only when it is clear that they are no search");
+    SGDJTaste *some = tasteOf([before arrayByAddingObject:went(kStart, kCalm, YES)]);
+    double none = adds(some, kEnergetic, kStart);
+    [some take:went(kStart + 300, kEnergetic, NO)];
+    double one = adds(some, kEnergetic, kStart + 300) - none;
+    // Of 14 songs, half of them energetic, how many of these a set of seven has.
+    double comes = 0;
+    NSMutableArray<NSString *> *pool = [NSMutableArray array];
+    for (int i = 0; i < 14; i++) [pool addObject:@(i).stringValue];
+    NSArray<NSNumber *> *drawn = SGDJDrawn(pool, NO, 7, ^(NSString *song) { return song.intValue % 2 ? one : 0; });
+    for (int i = 1; i < 14; i += 2) comes += drawn[i].doubleValue;
+    CHECK(one < -0.05 && comes > 2.8 && comes < 3.5, "one skip does not turn a set over: it has %.1f of 7 songs like it, and not 3.5", comes);
+    double first = adds(taste, kEnergetic, now);
+    for (int i = 0; i < 10; i++) [taste take:went(now + 300 * (i + 1), kEnergetic, YES)];
+    CHECK(adds(taste, kEnergetic, now + 3000) > first + 0.5 && adds(taste, kEnergetic, now + 3000) > 0, "ten songs later the other mood counts (%+.2f)", adds(taste, kEnergetic, now + 3000));
+    taste = tasteOf(notes);
+    CHECK(fabs(adds(taste, kCalm, now + 3500) - adds(taste, kCalm, now)) < 1e-9 && adds(taste, kCalm, now + 3700) == 0, "a break of an hour ends it");
+    [taste take:went(now + 7200, kEnergetic, NO)];
+    CHECK(fabs(adds(taste, kCalm, now + 7200)) < 1e-9, "and what comes after it begins anew");
+    // Nothing that is kept for good knows of it.
+    SGDJNote *next = went(now + 200, kCalm, YES);
+    taste = tasteOf(notes);
+    adds(taste, kCalm, now);
+    double asked = [taste leanTo:@[kCalm] late:NO at:now], chance = [taste chanceOf:next];
+    SGDJCounts.session = 0;
+    SGDJTaste *plain = tasteOf(notes);
+    CHECK([plain leanTo:@[kCalm] late:NO at:now] == asked && [plain chanceOf:next] == chance, "no score and no guess is another for it");
+    SGDJCounts = counts;
+    taste.told = SGDJToldAlso(nil, kCalm, nil, SGDJWordLess, now);
+    CHECK(adds(taste, kCalm, now) == 0, "what the listener says goes first");
+    taste.told = nil;
+    [taste forget:kCalm at:now];
+    CHECK(adds(taste, kCalm, now) == 0 && adds(taste, kEnergetic, now) < -0.3, "and what they have forgotten is gone from it");
+    NSMutableArray<SGDJNote *> *requests = [before mutableCopy], *quiet = [before mutableCopy], *spanish = [before mutableCopy];
+    for (int i = 0; i < 5; i++) {
+        SGDJNote *of = went(kStart + 300 * i, kCalm, NO), *alone = went(kStart + 300 * i, kCalm, YES), *from = went(kStart + 300 * i, kCalm, NO);
+        of.asked = YES;
+        alone.alone = 4 + i;
+        from.traits = nil;
+        from.facts = [SGDJSong new];
+        from.facts.language = @"es";
+        [requests addObject:of];
+        [quiet addObject:alone];
+        [spanish addObject:from];
+    }
+    CHECK(adds(tasteOf(requests), kCalm, kStart + 1300) == 0 && adds(tasteOf(quiet), kCalm, kStart + 1300) == 0, "what was asked for does not count, nor what may have played to an empty room");
+    CHECK(adds(tasteOf(spanish), kSpanish, kStart + 1300) == 0 && [tasteOf(spanish) leanTo:@[kSpanish] late:NO at:kStart + 1300] < 0, "a mood is for a sound, not for a language");
+}
+
 static SGDJDraw *drawing(SGDJTaste *taste, double at) {
     static NSString *const kIds = @"ABCDEFGHIJKLMN";
     NSMutableArray<NSString *> *songs = [NSMutableArray array];
@@ -1047,10 +1133,11 @@ static SGDJDraw *drawing(SGDJTaste *taste, double at) {
         of.lively = i % 2 ? 1 : -1;
     }
     SGDJDraw *draw = [SGDJDraw new];
-    draw.source = [SGDJSource source:@"spotify:playlist:37i9dQZF1E35xyz" kind:SGDJKindMix];
-    draw.source.chance = 0.125;
-    draw.source.rivals = 9;
-    draw.source.pool = 50;
+    SGDJSource *source = [SGDJSource source:@"spotify:playlist:37i9dQZF1E35xyz" kind:SGDJKindMix];
+    source.chance = 0.125;
+    source.rivals = 9;
+    source.pool = 50;
+    draw.source = source;
     draw.songs = songs;
     draw.kept = [songs filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"NOT SELF IN %@", @[songs[2], songs[5]]]];
     draw.lets = @{songs[5]: @0.25, songs[6]: @0.25};
@@ -1115,6 +1202,36 @@ static void choices(void) {
     SGDJDraw *asked = drawing(taste, kStart);
     asked.byChance = NO;
     CHECK(![asked noteOf:set] && [SGDJOdds oddsOf:[asked oddsOf:set][set[0]]].ofSong == 0, "there is none of what was asked for");
+    // Drawn again just before it plays.
+    SGDJTaste *listening = tasteOf(before);
+    SGDJDraw *twice = drawing(listening, kStart);
+    double (^luck)(void) = ^{ return drand48(); };
+    NSArray<NSString *> *was = [twice take:SGDJSetMost random:luck];
+    NSString *wrote = [twice oddsOf:was][was[0]];
+    for (NSUInteger i = 0; i < 6; i++) {   // since then the calm ones were skipped
+        SGDJNote *skip = played(kStart + 60 * (i + 1), [NSString stringWithFormat:@"now%lu", (unsigned long)i], 60);
+        skip.traits = @[[SGDJTraitPrefix stringByAppendingString:@"calm"]];
+        [listening take:skip];
+    }
+    NSString *quiet = [was[0] isEqual:songs[4]] ? songs[8] : songs[4];
+    double then = worth([twice oddsOf:twice.kept], quiet), later = kStart + 400;
+    NSString *queued = [was containsObject:songs[10]] ? songs[12] : songs[10];   // meanwhile it came in another way
+    twice.source.pool = 0;                                                       // and something else was picked from the source
+    twice.source.chance = 0.5;
+    NSArray<NSString *> *anew = [twice again:was odds:wrote without:[NSSet setWithObject:queued] at:later random:luck];
+    NSDictionary *others = [twice oddsOf:anew];
+    double calm = worth([twice oddsOf:twice.kept], quiet);
+    CHECK([anew[0] isEqual:was[0]] && [others[was[0]] isEqual:wrote] && anew.count >= SGDJSetMinimum, "the first song stays, with what was written down of it");
+    NSString *starred = [[was[0] componentsSeparatedByString:@":"].lastObject stringByAppendingString:@"*"];
+    CHECK(calm < then - 0.3 && [twice noteOf:anew].at == later && [[twice noteOf:anew].context containsString:starred], "the others are weighed by what the listener did since (a calm one %.2f, before %.2f), and the line says so", calm, then);
+    off = 0;
+    came = [NSCountedSet set];
+    for (int i = 0; i < kTimes; i++) @autoreleasepool { [came addObjectsFromArray:[[twice take:SGDJSetMost random:luck] subarrayWithRange:NSMakeRange(0, 6)]]; }
+    NSArray<NSString *> *drawnAgain = [[twice take:SGDJSetMost random:luck] subarrayWithRange:NSMakeRange(0, 6)];
+    six = [twice oddsOf:drawnAgain];
+    for (NSString *song in drawnAgain) if (![song isEqual:was[0]]) off = MAX(off, fabs([came countForObject:song] / (double)kTimes - chance(six, song) / (draw.lets[song] ?: @1).doubleValue / (14 / 50.0)));
+    CHECK(![came countForObject:queued] && [SGDJOdds oddsOf:six[drawnAgain[1]]].songs == 50 && [SGDJOdds oddsOf:six[drawnAgain[1]]].ofSource == 0.125 && [[twice noteOf:anew].context hasPrefix:@"3:0.125:9:50;"], "a song that came in another way since then stays out, and what else was picked from the source changes no odds");
+    CHECK(off < 0.03 && SGDJRules == 3, "each of them comes about as often as is written down now (at most %.3f off)", off);
     // What 1.0.0-beta.28 to beta.30 ask of a line: 16 fields, one letter, a song's address. They then look for good finds in it.
     NSArray<NSString *> *fields = [bare(one.line) componentsSeparatedByString:@"\t"];
     CHECK(fields.count == 16 && fields[0].length == 1 && [fields[2] hasPrefix:@"spotify:"], "an older version reads past it, and keeps it when it writes the file anew");
@@ -1321,6 +1438,7 @@ int DJLearnChecks(void) {
     loves();
     asks();
     odds();
+    thisSession();
     choices();
     oldLines();
     return sFailed;

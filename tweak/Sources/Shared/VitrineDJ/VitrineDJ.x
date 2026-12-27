@@ -820,8 +820,6 @@ static void setFrom(SGDJSource *source, NSUInteger failures, SetDone done) {
         NSArray<NSString *> *able = [draw take:SGDJSetMost random:chance];
         // An album is not cut: what was taken off it would not come again.
         NSArray<NSString *> *set = (source.ordered ? able : SGDJSetOf(able, lengths, asked, chance)) ?: @[];
-        source.odds = [draw oddsOf:set];
-        source.choice = [draw noteOf:set];
         // A request starts with what fits it best, and a song's radio with that song.
         if (!source.ordered) set = SGDJInOrder(set, sounds, source == sRequest || first);
         if (find) {
@@ -842,8 +840,10 @@ static void setFrom(SGDJSource *source, NSUInteger failures, SetDone done) {
         for (NSString *song in set) seconds += [lengths[song] doubleValue];
         SGLog(@"vitrine dj: set %lu, %lu songs from %@, %lu not wanted, %.0f min of %lu whose length is known, %lu tempos for the order", (unsigned long)sSet, (unsigned long)set.count, logged(source), (unsigned long)(songs.count - kept.count), seconds / 60, (unsigned long)[[NSSet setWithArray:set] objectsPassingTest:^BOOL(NSString *song, BOOL *stop) { return lengths[song] != nil; }].count, source.ordered ? 0 : (unsigned long)[[sounds objectsForKeys:set notFoundMarker:[SGDJSong new]] filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"tempo > 0"]].count);
         readForFinds();
-        if (set.count >= SGDJSetMinimum || (set.count && (source.ordered || kept.count == songs.count))) done(set, source);
-        else nextSet(failures + 1, done);
+        if (set.count >= SGDJSetMinimum || (set.count && (source.ordered || kept.count == songs.count))) {
+            source.draw = draw;
+            done(set, source);
+        } else nextSet(failures + 1, done);
     });
 }
 
@@ -910,7 +910,7 @@ static void tasters(SetDone done) {
             remember([SGDJKept()[@"recent"] ?: @[] arrayByAddingObjectsFromArray:kept]);
             SGLog(@"vitrine dj: %lu songs from as many sources", (unsigned long)kept.count);
             SGDJSource *mixed = [SGDJSource source:SGDJTasters kind:SGDJKindMix];
-            mixed.odds = [drawOf(mixed, songs, kept, nil) oddsOf:kept];
+            mixed.draw = drawOf(mixed, songs, kept, nil);
             done(kept, mixed);
         });
     }));
@@ -2223,7 +2223,10 @@ static void showVoice(void) {
     _chosenSince = now;
 }
 - (void)forgotAll {
-    for (SGDJSet *set in [sShow.sets arrayByAddingObjectsFromArray:sShow.next ? @[sShow.next] : @[]]) set.odds = nil;
+    for (SGDJSet *set in [sShow.sets arrayByAddingObjectsFromArray:sShow.next ? @[sShow.next] : @[]]) {
+        set.odds = nil;
+        set.draw = nil;
+    }
     sForgot = unixNow();
 }
 - (void)terminate {
@@ -2341,14 +2344,15 @@ static void showVoice(void) {
         set.find = !set.asked && source.kind == SGDJKindFamiliar && [sBrought containsObject:songs[0]];
         set.reason = set.find ? @"Songs you've heard before" : SGDJReason(source, set.asked, names);
         set.names = names;
-        set.odds = source.odds;
-        set.choice = source.choice;
-        source.odds = nil;
-        source.choice = nil;
+        SGDJDraw *draw = source.draw;
+        source.draw = nil;
+        set.odds = [draw oddsOf:songs];
+        set.choice = [draw noteOf:songs];
+        if (draw.byChance && draw.weighs && draw.kept.count > SGDJSetMost) set.draw = draw;
         done(set);
         if (set.asked || set.plain || !SGHidden(SGKeyVitrineDJSinging)) return;
-        // Read when each song begins, so nothing waits for it.
-        SGSpotifyMetadata(SGMetadataRequest(songs, @[@(SGDJMetadataVoice)]), ^(NSData *data, NSInteger status, NSError *error) {
+        // Read when each song begins, so nothing waits for it. Of all the songs that -choose: can take.
+        SGSpotifyMetadata(SGMetadataRequest(set.draw.kept ?: set.songs, @[@(SGDJMetadataVoice)]), ^(NSData *data, NSInteger status, NSError *error) {
             NSMutableDictionary<NSString *, NSNumber *> *late = [NSMutableDictionary dictionary], *sung = [NSMutableDictionary dictionary];
             SGMetadataEach(data, ^(NSString *uri, uint64_t kind, NSArray<SGPBField *> *voice) {
                 sung[uri] = @(SGDJSung(voice));
@@ -2358,13 +2362,14 @@ static void showVoice(void) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (SGHidden(SGKeyVitrineDJSinging)) set.late = late;
                 for (NSString *song in sung) sSongs[song].sung = sung[song].integerValue;
-                SGLog(@"vitrine dj: %lu of %lu songs start near the singing", (unsigned long)late.count, (unsigned long)songs.count);
+                SGLog(@"vitrine dj: %lu of %lu songs start near the singing", (unsigned long)late.count, (unsigned long)sung.count);
             });
         });
     });
 }
 - (void)began:(SGDJSet *)set again:(BOOL)again sets:(NSArray<SGDJSet *> *)sets {
     if (set.hurries || again) sOutcome = @{@"said": @""};   // not the next set of a session, while a request is looked up
+    set.draw = nil;
     if (!again) {
         set.began = unixNow();
         if (set.source == sGrows) sGrows = nil;
@@ -2375,6 +2380,24 @@ static void showVoice(void) {
     SGDJKeep(@{@"sets": SGDJKeptOf(sets), @"request": requestNow(again ? sShow.next : nil) ?: NSNull.null});
 }
 - (void)kept:(NSString *)song { grow(song, SGPlayerState().track.trackTitle, SGDJCauseNone); }
+- (void)choose:(SGDJSet *)set {
+    SGDJDraw *draw = set.draw;
+    NSArray<NSString *> *before = set.songs;
+    // What the DJ or the listener put in the queue since then, and what played.
+    SPTPlayerState *state = SGPlayerState();
+    NSMutableSet<NSString *> *out = [NSMutableSet setWithArray:SGDJKept()[@"recent"] ?: @[]];
+    for (SPTPlayerTrack *track in [@[state.track ?: NSNull.null] arrayByAddingObjectsFromArray:[state.reverse ?: @[] arrayByAddingObjectsFromArray:state.future ?: @[]]]) if (track != (id)NSNull.null && track.URI) [out addObject:SGURIString(track.URI)];
+    [out minusSet:[NSSet setWithArray:before]];
+    draw.taste = SGDJTasteNow();
+    draw.facts = sSongs;   // Spotify can have said more of them since
+    set.songs = [draw again:before odds:set.odds[before[0]] without:out at:unixNow() random:chance];
+    set.odds = [draw oddsOf:set.songs];
+    set.choice = [draw noteOf:set.songs];
+    remember([[SGDJKept()[@"recent"] filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"NOT SELF IN %@", before]] ?: @[] arrayByAddingObjectsFromArray:set.songs]);
+    for (NSString *song in set.songs) sFrom[song] = set.source.uri;
+    if ([set.songs containsObject:sRadio.first]) sRadio.first = nil;   // it has played when that radio's turn comes
+    SGLog(@"vitrine dj: the next set is drawn again, %lu of %lu songs are others", (unsigned long)[set.songs filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"NOT SELF IN %@", before]].count, (unsigned long)set.songs.count);
+}
 // Its songs were not heard, and can play later.
 - (void)unpick:(SGDJSet *)set {
     if (set.source.ordered) set.source.tracks = [set.songs arrayByAddingObjectsFromArray:set.source.tracks];   // an album has its songs taken off it

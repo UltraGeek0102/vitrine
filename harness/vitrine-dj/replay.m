@@ -231,11 +231,14 @@ typedef struct {
     double all, kind[SGDJKinds], genre[kGenres], artist[kGenres * kArtists], mood, source[24];
     double tempo, year; int language, sign;
     double loves[kGenres], lovesArtist[kGenres * kArtists];   // what they like more than they finish, or less
-    int moves;                 // 0: always in the same mood. 1: in another each session, and another in its middle. 2: in another every three songs. 3: in another each session
+    int moves;                 // songs in one mood, 0 for always the same. A session begins in a new one. Below 0: any number of songs, so many on average
+    BOOL leaves, away;         // in every second session they go out for hours and the DJ plays on; and they are out now
+    int sets;                  // of a session
     double wants[kGenres], lively;   // now
 } Listener;
 
 static void meet(Listener *who) {
+    who->sets = 6;
     who->all = 0.6 + 0.5 * gauss();
     for (int i = 0; i < SGDJKinds; i++) who->kind[i] = 0.35 * gauss();
     for (int i = 0; i < kGenres; i++) who->genre[i] = 0.6 * gauss();
@@ -311,19 +314,33 @@ static SGDJNote *noteFor(int song, double at, BOOL ended, double lasted) {
     return note;
 }
 
+// As many of them as make a set on the phone, by their lengths.
+static NSArray<NSNumber *> *sized(NSArray<NSNumber *> *songs) {
+    NSMutableArray<NSString *> *all = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSNumber *> *lengths = [NSMutableDictionary dictionary];
+    for (NSNumber *song in songs) {
+        SGDJSong *one = sWorld[song.unsignedIntegerValue];
+        [all addObject:one.song];
+        lengths[one.song] = @(one.length);
+    }
+    return [songs subarrayWithRange:NSMakeRange(0, SGDJSetOf(all, lengths, NO, ^{ return drand48(); }).count)];
+}
+
 typedef struct { double loss, ended, liked, fresh, artists, genres, again; int picks, untouched; } Result;   // the last: songs in a row that they let play
-typedef struct { NSString *with; BOOL late, redraws; } Way;   // how the DJ picks: by which more features, and whether each set is picked only when the last one is over, or its songs drawn again then from those that were looked at
+// How the DJ picks: by which more features, whether each set is picked only when the last one is over, and whether its songs are drawn again from those that were looked at when so many of the set before are still to be left:
+// 3 on the phone, just before they go in the queue, and 0 for never.
+typedef struct { NSString *with; BOOL late; int redraws; double knows; } Way;   // `knows`: it also knows the mood itself, which is the most that a session's score can bring
 
 // One song plays. How many played in this mood.
 static int hear(Listener *who, NSString *feature, int song, SGDJSource *source, NSArray<SGDJSource *> *sources, double *now, int *before, Result *result, int *perGenre, NSMutableSet<NSNumber *> *heard, NSMutableSet<NSNumber *> *artists,
                 NSMutableArray<NSNumber *> *ended, SGDJTaste *taste, NSMutableArray<SGDJNote *> *history, unsigned short *own, int number) {
     if (*before < 0) number = result->untouched = 0;
-    if (who->moves && number % (who->moves == 1 ? 14 : who->moves == 2 ? 3 : 1000) == 0) {
+    if (who->moves && (!number || (who->moves > 0 ? number % who->moves == 0 : erand48(own) * -who->moves < 1))) {
         for (int i = 0; i < kGenres; i++) who->wants[i] = erand48(own) < 0.3 ? 1 : -0.5;
         who->lively = erand48(own) < 0.5 ? 0.9 : -0.9;
     }
     double chance = chanceOf(who, feature, song, *before, source.kind, (int)[sources indexOfObject:source]), love = likes(who, song);
-    BOOL ends = drand48() < chance;
+    BOOL ends = who->away || drand48() < chance;
     double lasts = ends ? sWorld[song].length : 60;
     *now += lasts;
     SGDJNote *note = noteFor(song, *now, ends, lasts);
@@ -331,6 +348,11 @@ static int hear(Listener *who, NSString *feature, int song, SGDJSource *source, 
     note.traits = note.facts.traits;
     note.kind = source.kind;
     note.source = note.sourceName = source.uri;
+    if (who->away) {
+        note.alone = result->untouched++;
+        [taste take:note];
+        return 0;
+    }
     result->loss += lossOf([taste chanceOf:note], ends);
     result->ended += chance;
     result->liked += chance * love;
@@ -359,7 +381,7 @@ static int hear(Listener *who, NSString *feature, int song, SGDJSource *source, 
 
 // A listener's sets, picked `way`. The chance that each pick is heard to its end is known here, so it is added up and not drawn.
 static Result live(const Listener *of, NSString *feature, Way way, int plays, long seed, NSMutableArray<SGDJNote *> *history) {
-    enum { kSets = 4, kRecent = 300, kRadio = 7 };
+    enum { kRecent = 300, kRadio = 7, kAway = 10 };
     Listener *who = malloc(sizeof *who);
     *who = *of;
     unsigned short own[3] = {(unsigned short)seed, 7, 9};   // the listener's moods are the same however the DJ picks
@@ -378,6 +400,7 @@ static Result live(const Listener *of, NSString *feature, Way way, int plays, lo
     NSMutableOrderedSet<NSNumber *> *recent = [NSMutableOrderedSet orderedSet];
     NSMutableSet<NSNumber *> *heard = [NSMutableSet set], *artists = [NSMutableSet set];
     NSMutableArray<NSNumber *> *ended = [NSMutableArray array];   // this session's
+    double (^trueMood)(int) = ^(int song) { return 2 * way.knows * (who->wants[song / (kArtists * kSongs)] + who->lively * sMood[song]); };
     double (^worth)(int, SGDJSource *, BOOL) = ^(int song, SGDJSource *from, BOOL whole) {
         SGDJNote *one = [SGDJNote new];
         one.what = SGDJNotePlayed;
@@ -388,10 +411,11 @@ static Result live(const Listener *of, NSString *feature, Way way, int plays, lo
         one.artist = one.facts.artists[0];
         one.kind = from.kind;
         one.source = from.uri;
-        return whole ? [taste leanToSong:one late:NO] : [taste worthOf:one late:NO];
+        return whole ? [taste leanToSong:one late:NO] + trueMood(song) : [taste worthOf:one late:NO] + trueMood(song);
     };
     __block SGDJSource *source;
     NSArray<NSNumber *> *(^pick)(NSUInteger) = ^(NSUInteger set) {
+        srand48(seed * 7919 + (long)set * 2);   // the same luck for each way of picking, or its own effect would be lost in that
         NSMutableDictionary *by = [[taste weightsAt:*clock] mutableCopy];
         for (SGDJSource *one in sources) if (looked[one.uri]) {
             double sum = 0;
@@ -412,7 +436,7 @@ static Result live(const Listener *of, NSString *feature, Way way, int plays, lo
         }
         looked[from.uri] = [found objectsForKeys:[found.allKeys sortedArrayUsingSelector:@selector(compare:)] notFoundMarker:@0];
         NSArray<NSString *> *songs = SGDJLeaned([found.allKeys sortedArrayUsingSelector:@selector(compare:)], NO, 7, ^double(NSString *address) { return worth(found[address].intValue, from, NO); }, ^{ return drand48(); });
-        NSArray<NSNumber *> *picked = [found objectsForKeys:songs notFoundMarker:@0];
+        NSArray<NSNumber *> *picked = sized([found objectsForKeys:songs notFoundMarker:@0]);
         [recent addObjectsFromArray:picked];
         while (recent.count > kRecent) [recent removeObjectAtIndex:0];
         // A set of familiar songs brings the radio of one of them, or half of the time of a song that was heard.
@@ -431,27 +455,38 @@ static Result live(const Listener *of, NSString *feature, Way way, int plays, lo
         [recent removeObjectsInArray:picked];
         NSMutableArray<NSNumber *> *new = [NSMutableArray array];
         for (NSString *song in songs) [new addObject:@(song.intValue)];
-        [recent addObjectsFromArray:new];
-        return new;
+        NSArray<NSNumber *> *set = sized(new);
+        [recent addObjectsFromArray:set];
+        return set;
     };
     NSArray<NSNumber *> *ready;
     SGDJSource *readyFrom;
-    for (NSUInteger set = 0; result.picks < plays; set++) @autoreleasepool {
-        if (set % kSets == 0) {   // a new session
+    for (NSUInteger set = 0, of = 0, sets = 0, session = 0; result.picks < plays; set++, of++) @autoreleasepool {
+        if (of == sets) {   // a new session
             now += kDay / 2 - 80 * 60;
             before = -1;
             [ended removeAllObjects];
             ready = nil;
+            of = 0;
+            sets = (NSUInteger)who->sets + (who->leaves && session++ % 2 ? kAway : 0);
         }
-        NSArray<NSNumber *> *songs = ready && way.redraws ? again(ready, readyFrom) : ready ?: pick(set);
+        BOOL away = sets > (NSUInteger)who->sets && of >= 3 && of < 3 + kAway;
+        if (who->away && !away) number = 0;   // back in another mood
+        who->away = away;
+        NSArray<NSNumber *> *songs = ready ?: pick(set);
         SGDJSource *from = ready ? readyFrom : source;
         ready = nil;
         // The phone picks the next set as soon as this one plays.
-        if (!way.late && (set + 1) % kSets) {
+        if (!way.late && of + 1 < sets) {
             ready = pick(set + 1);
             readyFrom = source;
         }
-        for (NSNumber *song in songs) number = hear(who, feature, song.intValue, from, sources, &now, &before, &result, perGenre, heard, artists, ended, taste, history, own, number);
+        srand48(seed * 7919 + (long)set * 2 + 1);
+        for (NSUInteger i = 0; i < songs.count; i++) {
+            if (ready && way.redraws && i == songs.count - MIN(songs.count, (NSUInteger)way.redraws)) ready = again(ready, readyFrom);
+            number = hear(who, feature, songs[i].intValue, from, sources, &now, &before, &result, perGenre, heard, artists, ended, taste, history, own, number);
+        }
+        if (ready && way.redraws < 0) ready = again(ready, readyFrom);
     }
     double spread = 0;
     for (int i = 0; i < kGenres; i++) if (perGenre[i]) spread -= perGenre[i] / (double)result.picks * log(perGenre[i] / (double)result.picks);
@@ -496,10 +531,11 @@ int DJListeners(int count, int plays, NSArray<NSString *> *some, double scale) {
     return 0;
 }
 
-// "likes=1,artist=1,redraws=1"
+// "likes=1,artist=1,redraws=3", or "now,session=1,redraws=3" for the DJ of before the session's score with that
 static Way wayOf(NSString *said) {
     Way way = {0};
     SGDJCounts = (SGDJParts){0};
+    if ([said hasPrefix:@"now"]) SGDJCounts = (SGDJParts){.numbers = 1, .artist = 1, .likes = 1, .unsure = 1};
     for (NSString *part in [said componentsSeparatedByString:@","]) {
         NSArray<NSString *> *is = [part componentsSeparatedByString:@"="];
         double to = is.lastObject.doubleValue;
@@ -508,7 +544,9 @@ static Way wayOf(NSString *said) {
         if ([is[0] isEqual:@"likes"]) SGDJCounts.likes = to;
         if ([is[0] isEqual:@"unsure"]) SGDJCounts.unsure = to;
         if ([is[0] isEqual:@"late"]) way.late = to > 0;
-        if ([is[0] isEqual:@"redraws"]) way.redraws = to > 0;
+        if ([is[0] isEqual:@"redraws"]) way.redraws = (int)to;
+        if ([is[0] isEqual:@"knows"]) way.knows = to;
+        if ([is[0] isEqual:@"session"]) SGDJCounts.session = to;
     }
     return way;
 }
@@ -517,31 +555,40 @@ static Way wayOf(NSString *said) {
 int DJWays(int count, int plays, NSArray<NSString *> *ways) {
     long first = getenv("FIRST") ? atol(getenv("FIRST")) : 20000;   // other listeners, to confirm what was chosen on these
     makeWorld();
-    NSArray<NSString *> *sorts = @[@"steady", @"mood drifts", @"jumps about", @"cares", @"one mood each"], *cares_ = @[@"tempo", @"era", @"language", @"popularity"];
-    printf("%-34s %-12s %15s %14s %14s %14s %14s %10s\n", "way", "listeners", "skips in 100", "likes in 1000", "new artists %", "artists", "genres", "repeats %");
-    for (NSString *said in ways) for (NSUInteger sort = 0; sort < sorts.count; sort++) {
-        if (getenv("SORT") && atoi(getenv("SORT")) != (int)sort) continue;
-        Mean by[6] = {{0}}, base[6] = {{0}};
-        for (int i = 0; i < count; i++) @autoreleasepool {
-            Listener *who = calloc(1, sizeof *who);
-            srand48(first + i);
-            meet(who);
-            who->moves = sort == 4 ? 3 : sort == 3 ? 0 : (int)sort;
-            double all[2][6];
-            for (int new = 0; new < 2; new++) {
-                Way way = wayOf(new ? said : getenv("BASE") ? @(getenv("BASE")) : @"");
-                Result one = live(who, sort == 3 ? cares_[(NSUInteger)i % 4] : nil, way, plays, first + 10000 + i, nil);
+    static const struct { const char *name; double all; int moves, sets; BOOL leaves, cares; } kSorts[] = {
+        {"steady", 0, 0, 6}, {"moods of 14", 0, 14, 6}, {"moods of 3", 0, 3, 6}, {"cares", 0, 0, 6, .cares = YES}, {"one mood each", 0, 1000, 6}, {"moods of 40", 0, 40, 16}, {"jumps about", 0, -8, 6}, {"skips a lot", -1.4, 0, 6}, {"leaves the room", 0, 1000, 6, .leaves = YES},
+        {"skips, with moods", -1.4, 1000, 6}};
+    NSArray<NSString *> *cares_ = @[@"tempo", @"era", @"language", @"popularity"];
+    printf("%-34s %-17s %15s %14s %14s %14s %14s %10s\n", "way", "listeners", "skips in 100", "likes in 1000", "new artists %", "artists", "genres", "repeats %");
+    double (*before)[6] = malloc((size_t)count * sizeof *before);   // of each listener, the way to compare with
+    for (NSUInteger sort = 0; sort < sizeof kSorts / sizeof *kSorts; sort++) {
+        if (getenv("SORT") && ![[@(getenv("SORT")) componentsSeparatedByString:@","] containsObject:@(sort).stringValue]) continue;
+        for (NSUInteger at = 0; at <= ways.count; at++) {
+            NSString *said = at ? ways[at - 1] : getenv("BASE") ? @(getenv("BASE")) : @"";
+            Way way = wayOf(said);
+            Mean by[6] = {{0}}, base[6] = {{0}};
+            for (int i = 0; i < count; i++) @autoreleasepool {
+                Listener *who = calloc(1, sizeof *who);
+                srand48(first + i);
+                meet(who);
+                who->all += kSorts[sort].all;
+                who->moves = kSorts[sort].moves;
+                who->sets = kSorts[sort].sets;
+                who->leaves = kSorts[sort].leaves;
+                Result one = live(who, kSorts[sort].cares ? cares_[(NSUInteger)i % 4] : nil, way, plays, first + 10000 + i, nil);
                 double picks = one.picks, is[6] = {100 - 100 * one.ended / picks, 1000 * one.liked / picks, 100 * one.fresh / picks, one.artists, one.genres, 100 * one.again / picks};
-                memcpy(all[new], is, sizeof is);
+                if (!at) memcpy(before[i], is, sizeof is);
+                for (int k = 0; k < 6; k++) { put(&by[k], is[k] - before[i][k]); put(&base[k], before[i][k]); }
+                free(who);
             }
-            for (int k = 0; k < 6; k++) { put(&by[k], all[1][k] - all[0][k]); put(&base[k], all[0][k]); }
-            free(who);
+            if (!at) continue;
+            printf("%-34s %-17s", said.UTF8String, kSorts[sort].name);
+            for (int k = 0; k < 6; k++) printf(" %6.2f%+.2f(%.2f)", of(base[k]), of(by[k]), errorOf(by[k]));
+            printf("\n");
+            fflush(stdout);
         }
-        printf("%-34s %-12s", said.UTF8String, sorts[sort].UTF8String);
-        for (int k = 0; k < 6; k++) printf(" %6.2f%+.2f(%.2f)", of(base[k]), of(by[k]), errorOf(by[k]));
-        printf("\n");
-        fflush(stdout);
     }
+    free(before);
     return 0;
 }
 

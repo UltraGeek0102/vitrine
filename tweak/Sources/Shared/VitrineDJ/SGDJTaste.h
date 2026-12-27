@@ -37,9 +37,9 @@ NSDictionary<NSString *, NSDictionary *> *SGDJToldAlso(NSDictionary<NSString *, 
 @property (nonatomic) NSUInteger songs, skipped, saved;   // what it rests on: songs played and those of them skipped, and likes and playlist adds
 @end
 
-// How much each part counts in what a song is worth, beside its sound: the numbers of SGDJSong.h, how often the artist's songs are finished, whether the listener really likes the artist, and what the DJ is unsure about.
+// How much each part counts in what a song is worth, beside its sound: the numbers of SGDJSong.h, how often the artist's songs are finished, whether the listener really likes the artist, what the DJ is unsure about, and how the songs of this session went.
 // The harness sets others to compare them (replay.m); with 0 for all it picks like the DJ of 1.0.0-beta.30.
-typedef struct { double numbers, artist, likes, unsure; } SGDJParts;
+typedef struct { double numbers, artist, likes, unsure, session; } SGDJParts;
 extern SGDJParts SGDJCounts;
 // A song that `source` could bring, for what the DJ thinks of it.
 SGDJNote *SGDJCandidate(NSString *song, SGDJSong *facts, SGDJSource *source, double at);
@@ -67,7 +67,8 @@ enum { SGDJThoughtsMost = 30, SGDJTraitsMost = 6 };
 // How much likelier a song with these traits is, as a power of two: 0 for one of which nothing is known. With `late` and at a late hour (SGDJMoment.h)
 // a calm song is a little likelier and a lively one less, until the listener's late plays say something else.
 - (double)leanTo:(NSArray<NSString *> *)traits late:(BOOL)late at:(double)now;
-// The same for a song with its numbers. A source is as much likelier as its songs are by this.
+// The same for a song with its numbers, and with how songs that sound like it went in this session: the last 20 that the DJ picked, those of just now the most. That is kept in memory only, is over after
+// an hour without a song that counts, and changes no score. A source is as much likelier as its songs are by this.
 - (double)leanToSong:(SGDJNote *)note late:(BOOL)late;
 // And what the DJ picks a source's songs by. It is not the chance that a song plays to its end (chanceOf:), or the DJ would play the same safe songs for ever: it adds how often the artist's songs are finished, whether the listener likes the
 // artist's songs (a like, a playlist, playing one again or by themselves later) for a song that the DJ did not play yet, and a little for artists and sounds that few songs told it about.

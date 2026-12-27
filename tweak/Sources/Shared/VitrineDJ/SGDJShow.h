@@ -35,7 +35,8 @@ NSData *SGDJResampled(NSData *samples, double from, double to);
 @property (nonatomic, copy) NSString *account;    // and its `account`
 @property (nonatomic, copy) NSString *reason;     // SGDJReason's, and the names in it
 @property (nonatomic, copy) NSDictionary<NSString *, NSString *> *names;
-@property (nonatomic, copy) NSDictionary<NSString *, NSString *> *odds;   // SGDJSource's of when it was picked
+@property (nonatomic, copy) NSDictionary<NSString *, NSString *> *odds;   // of its songs, SGDJOdds' text (SGDJNotebook.h)
+@property (nonatomic, strong) SGDJDraw *draw;     // its songs but the first can be drawn again from it, once. Nil for what the listener asked for, an album, and songs that chance did not weigh
 @property (nonatomic, strong) SGDJNote *choice;   // what it was chosen from (SGDJDraw.h), nil once that is written down and when chance had no part
 @property (nonatomic) double began;               // when it did, in Unix seconds, 0 until then
 @property (nonatomic) BOOL quiet;                 // nothing is said of it: `plain`, played again, or by how much the DJ is to talk
@@ -91,6 +92,7 @@ typedef NS_ENUM(NSInteger, SGDJTalks) {
 - (SGDJClip *)lead:(SGDJLead)lead;                          // a new one each time, nil when none is recorded
 - (void)kept:(NSString *)song;                              // the search has ended with it: the next set is to go on from there
 - (BOOL)stands:(SGDJSet *)set;                              // it still fits the account, the settings by which songs are picked, what the listener wants more or less of, and the moment
+- (void)choose:(SGDJSet *)set;                              // it goes in the queue or plays now: its songs but the first are drawn again, by what the listener did since it was picked. At once, and none is looked up
 - (void)unpick:(SGDJSet *)set;                              // it will not play
 - (void)began:(SGDJSet *)set again:(BOOL)again sets:(NSArray<SGDJSet *> *)sets;   // `sets` has the last ones with this one at the end, to be kept
 - (void)left:(void (^)(NSUInteger left))done;               // SGDJKeeper's
