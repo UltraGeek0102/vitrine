@@ -25,8 +25,29 @@ static NSString *traitName(NSString *trait) {
     return names[trait] ? SGL(names[trait]) : [SGL(@"{genre} songs") stringByReplacingOccurrencesOfString:@"{genre}" withString:trait];
 }
 
+// Of one of SGDJSong's `numbers`, nil for another trait.
+static NSString *numberName(NSString *trait) {
+    NSArray<NSString *> *parts = [trait componentsSeparatedByString:@":"];
+    if (parts.count < 2) return nil;
+    NSString *what = parts[0], *point = parts[1];
+    NSString *(^with)(NSString *, NSString *, NSString *) = ^(NSString *text, NSString *mark, NSString *value) { return [text stringByReplacingOccurrencesOfString:mark withString:value]; };
+    if ([what isEqualToString:@"year"]) return with(SGL(@"Songs from around {year}"), @"{year}", point);
+    if ([what isEqualToString:@"language"]) {
+        if ([point isEqualToString:@"zxx"]) return SGL(@"Songs without words");
+        NSString *language = [[NSLocale localeWithLocaleIdentifier:SGLanguageInUse()] localizedStringForLanguageCode:point];
+        return with(SGL(@"Song language: {language}"), @"{language}", language ?: point);
+    }
+    if ([what isEqualToString:@"played"]) {
+        NSArray<NSString *> *names = @[@"Little-known songs", @"Fairly well-known songs", @"Very well-known songs"];
+        return SGL(names[(NSUInteger)MIN(2, MAX(0, point.integerValue))]);
+    }
+    double slow = SGDJBeatsAt(point.integerValue);
+    NSString *(^beats)(double) = ^(double each) { return [NSString stringWithFormat:@"%.0f", each]; };
+    return with(with(SGL(@"Songs at about {slow} or {fast} beats per minute"), @"{slow}", beats(slow)), @"{fast}", beats(2 * slow));
+}
+
 static NSString *nameOf(NSString *subject, NSString *name) {
-    if (SGDJIsTrait(subject)) return traitName([subject substringFromIndex:SGDJTraitPrefix.length]);
+    if (SGDJIsTrait(subject)) return numberName([subject substringFromIndex:SGDJTraitPrefix.length]) ?: traitName([subject substringFromIndex:SGDJTraitPrefix.length]);
     if (![subject hasPrefix:@"kind:"]) return name.length ? name : subject;
     NSInteger kind = [subject substringFromIndex:5].integerValue;
     NSArray<NSString *> *names = @[@"Your daylist", @"Songs you know", @"New music", @"Your mixes", @"Popular songs", @"Radios", @"Holiday music", @"The best of the year"];   // as SGDJKind
@@ -105,7 +126,7 @@ static SGModRow *menuRow(NSString *title, NSString *subtitle, NSString *value, U
 
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithArray:@[
         SGNotedSection(nil, @[SGSwitchRow(@"Learn from what I play", nil, SGKeyVitrineDJLearns)],
-                       @"The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. It also keeps a list of all songs you play, with when and how each one ended. This stays on this iPhone. When this is off, the DJ still uses what it learned before."),
+                       @"The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods, tempos, years, languages and popularity, which Spotify tells it. It also keeps a list of all songs you play, with when and how each one ended. This list stays on this iPhone. When this is off, the DJ still uses what it learned before."),
     ]];
     if (taste) [sections addObject:SGNotedSection(@"What you told the DJ", told, @"Your choices go before what the DJ learns. An artist you leave out plays only when you ask for that artist.")];
     if (likes.count) [sections addObject:SGSection(@"You seem to like", likes)];

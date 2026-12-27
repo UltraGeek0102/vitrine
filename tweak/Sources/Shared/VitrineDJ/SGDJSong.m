@@ -9,7 +9,10 @@ static NSString *clean(NSString *text, NSString *marks) {
 }
 static NSString *bare(NSString *address, NSString *prefix) { return [address hasPrefix:prefix] ? [address substringFromIndex:prefix.length] : @""; }
 
+double SGDJBeatsAt(NSInteger point) { return 64 * exp2(point / 6.0); }
+
 @interface SGDJSong ()
+@property (atomic, copy) NSDictionary<NSString *, NSNumber *> *said;   // its numbers, worked out once, as its traits are
 @property (nonatomic, copy) NSString *more;   // fields of a newer version, kept as they are
 @end
 @implementation SGDJSong
@@ -31,6 +34,7 @@ static NSString *kindsOf(NSArray<SGPBField *> *word) {
 }
 
 - (void)read:(NSArray<SGPBField *> *)message kind:(uint64_t)kind {
+    self.said = nil;
     if (kind == SGMetadataTrack) {
         [self readTrack:message];
         return;
@@ -82,6 +86,37 @@ static NSString *kindsOf(NSArray<SGPBField *> *word) {
     _lyrics = SGPBFirst(track, 18).varint != 0;
     _language = SGPBText(SGPBFirst(track, 22));
     _version = SGPBText(SGPBFirst(track, 28));
+}
+
+// The year it was made in: a new edition has a late date, but its recording kept the number it was given, with two digits of the year.
+- (double)year {
+    double year = [_date componentsSeparatedByString:@"-"][0].doubleValue;
+    if (_recording.length != 12) return year;
+    double given = [_recording substringWithRange:NSMakeRange(5, 2)].doubleValue;
+    given += given > 40 ? 1900 : 2000;   // the numbers began in 1986, and old recordings got one of that time or of their own year
+    return year ? MIN(year, given) : given;
+}
+
+- (NSDictionary<NSString *, NSNumber *> *)numbers {
+    NSDictionary<NSString *, NSNumber *> *said = self.said;
+    if (said) return said;
+    NSMutableDictionary<NSString *, NSNumber *> *all = [NSMutableDictionary dictionary];
+    void (^add)(NSString *, NSString *, double) = ^(NSString *what, NSString *point, double part) {
+        if (part > 0) all[[NSString stringWithFormat:@"%@%@:%@", SGDJTraitPrefix, what, point]] = @(SGDJNumberCounts * part);
+    };
+    void (^between)(NSString *, double, NSString *(^)(NSInteger)) = ^(NSString *what, double at, NSString *(^name)(NSInteger)) {
+        NSInteger low = (NSInteger)floor(at);
+        add(what, name(low), 1 - (at - low));
+        add(what, name(low + 1), at - low);
+    };
+    NSString *(^plain)(NSInteger) = ^(NSInteger point) { return [NSString stringWithFormat:@"%ld", (long)point]; };
+    double octave = self.tempo > 0 ? log2(self.tempo / 64) : 0;
+    if (self.tempo > 0) between(@"beats", 6 * (octave - floor(octave)), ^(NSInteger point) { return plain(point % 6); });
+    if (self.year) between(@"year", (MAX(1950, self.year) - 1950) / 10, ^(NSInteger point) { return plain(1950 + 10 * point); });
+    if (_language.length) add(@"language", _language, 1);
+    if (_popularity >= 0) between(@"played", MIN(2, _popularity / 40.0), plain);
+    self.said = all;
+    return all;
 }
 
 // A new field goes at the end: a line of an older version has fewer.

@@ -51,6 +51,7 @@ NSDictionary<NSString *, NSDictionary *> *SGDJToldAlso(NSDictionary<NSString *, 
     return all;
 }
 
+SGDJParts SGDJCounts = {.numbers = 1, .artist = 1, .likes = 1, .unsure = 1};
 @implementation SGDJThought
 @end
 
@@ -94,6 +95,10 @@ static const double kAway = 5400;      // but when nothing was touched for longe
 @implementation SGDJTaste {
     NSMutableDictionary<NSString *, NSNumber *> *_forgot;
     SGDJScore *_overall;
+    SGDJScore *_likes;                                         // how often the listener likes a song that the DJ played
+    NSMutableDictionary<NSString *, SGDJScore *> *_liking;     // and how much more often one by an artist, by address
+    NSMutableDictionary<NSString *, NSNumber *> *_liked;       // when a song was liked or added to a playlist last
+    NSMutableDictionary<NSString *, NSNumber *> *_moved;        // by song, how far its like moved its artist's, for an unlike to take back
     SGDJScore *_level, *_slope;   // from the sum of the scores to the chance that a song plays to its end. The scores count a quick or late skip for little, so by themselves they think too well of the songs
     NSMutableDictionary<NSString *, SGDJScore *> *_scores;   // by subject
     NSMutableDictionary<NSString *, SGDJNote *> *_hidden;      // by song
@@ -112,6 +117,10 @@ static const double kAway = 5400;      // but when nothing was touched for longe
     _zone = NSTimeZone.localTimeZone;
     _forgot = [NSMutableDictionary dictionaryWithDictionary:forgot];
     _overall = [SGDJScore start:0.3 deviation:0.7 days:90];
+    _likes = [SGDJScore start:-3 deviation:1 days:180];
+    _liking = [NSMutableDictionary dictionary];
+    _liked = [NSMutableDictionary dictionary];
+    _moved = [NSMutableDictionary dictionary];
     _level = [SGDJScore start:0 deviation:0.7 days:90];
     _slope = [SGDJScore start:1 deviation:0.3 days:90];
     _scores = [NSMutableDictionary dictionary];
@@ -131,6 +140,7 @@ static const double kAway = 5400;      // but when nothing was touched for longe
 }
 - (void)forget:(NSString *)subject at:(double)now {
     _scores[subject] = nil;
+    _liking[subject] = nil;
     if (SGDJIsTrait(subject)) _scores[lateOf(subject)] = nil;   // the page shows one for both
     _forgot[subject] = @(now);
 }
@@ -164,6 +174,8 @@ static double partOf(NSUInteger traits) { return 1 / sqrt(MAX(1, traits)); }
 - (void)traitsOf:(SGDJNote *)note each:(void (^)(NSString *subject, NSString *name, double part))use {
     NSArray<NSString *> *traits = traitsAt(note.traits ?: note.facts.traits, note.at, _zone);
     for (NSString *trait in traits) if (SGDJIsTrait(trait) || isLate(trait)) use(trait, nil, partOf(traits.count));
+    NSDictionary<NSString *, NSNumber *> *numbers = SGDJCounts.numbers ? note.facts.numbers : nil;
+    for (NSString *one in numbers) use(one, nil, numbers[one].doubleValue * SGDJCounts.numbers);
     NSDictionary<NSString *, NSNumber *> *more = _tries ? _tries(note) : nil;
     for (NSString *trait in more) use(trait, nil, more[trait].doubleValue);
 }
@@ -245,6 +257,17 @@ static void learn(BOOL heard, double weight, NSArray<SGDJScore *> *scores, NSArr
     for (SGDJScore *score in scores) score->songs++;
 }
 
+// A song was `liked` or not, and counts by `weight`. How far that moved its artist's.
+- (double)likes:(BOOL)liked weight:(double)weight from:(SGDJNote *)note {
+    if (!note.artist.length || note.at <= _forgot[note.artist].doubleValue) return 0;
+    SGDJScore *artist = _liking[note.artist] ?: (_liking[note.artist] = [SGDJScore start:0 deviation:0.7 days:180]);
+    [_likes ageTo:note.at];
+    [artist ageTo:note.at];
+    double before = artist->mean;
+    learn(liked, weight, @[_likes, artist], @[@1, @1]);
+    return artist->mean - before;
+}
+
 - (void)save:(SGDJNote *)note up:(BOOL)up counts:(BOOL)counts {
     SGDJScore *artist = [self scoreOf:note.artist named:note.artistName for:note];
     NSMutableArray<NSNumber *> *parts = [NSMutableArray array];
@@ -313,7 +336,10 @@ static BOOL touches(SGDJNote *note, NSInteger alone) {
     if (_waits.count && touches(note, _waits.lastObject.alone)) {
         NSArray<SGDJNote *> *heard = away ? @[] : _waits;
         _waits = [NSMutableArray array];
-        for (SGDJNote *one in heard) if (touch - one.at <= kThere) [self heard:one];
+        for (SGDJNote *one in heard) if (touch - one.at <= kThere) {
+            if (one.what == SGDJNotePlayed) [self loves:one];
+            [self heard:one];
+        }
     }
     BOOL counts = note.what == SGDJNotePlayed || note.what == SGDJNoteQueued || note.what == SGDJNoteOwn;
     if (!counts || note.alone < kAlone || note.ahead || note.back || !SGDJHeardOut(note)) return NO;
@@ -323,8 +349,16 @@ static BOOL touches(SGDJNote *note, NSInteger alone) {
 }
 
 - (void)heard:(SGDJNote *)note {
+    if (note.what == SGDJNoteOwn) [self likes:YES weight:0.5 from:note];
     if (note.what != SGDJNotePlayed || note.asked) [self chosen:note];
     else [self learn:YES from:note];
+}
+
+// Whether a song of the DJ's that they heard or skipped was liked: playing it again is as good as a like. One they know can be liked already, so that no like says nothing.
+- (void)loves:(SGDJNote *)note {
+    if (note.asked) return;
+    if (note.again > 0) [self likes:YES weight:1 from:note];
+    else if (note.kind != SGDJKindFamiliar && !_liked[note.song]) [self likes:NO weight:1 from:note];
 }
 
 - (void)take:(SGDJNote *)note {
@@ -333,8 +367,24 @@ static BOOL touches(SGDJNote *note, NSInteger alone) {
     BOOL waits = [self waits:note];
     switch (note.what) {
         case SGDJNoteLiked:
-        case SGDJNoteAdded: [self save:note up:YES counts:YES]; return;
-        case SGDJNoteUnliked: [self save:note up:NO counts:YES]; return;
+        case SGDJNoteAdded:
+            {
+                BOOL counts = [self hasPlayed:note.song] && !_liked[note.song];
+                _liked[note.song] = @(note.at);
+                if (counts) _moved[note.song] = @([self likes:YES weight:1 from:note]);
+            }
+            [self save:note up:YES counts:YES];
+            return;
+        case SGDJNoteUnliked:
+            if (_liking[note.artist] && _moved[note.song] && _liked[note.song].doubleValue > _forgot[note.artist].doubleValue) {
+                SGDJScore *artist = _liking[note.artist];
+                [artist ageTo:note.at];
+                artist->mean -= _moved[note.song].doubleValue * exp2((_liked[note.song].doubleValue - note.at) / (180 * 86400));
+            }
+            _moved[note.song] = nil;
+            _liked[note.song] = nil;
+            [self save:note up:NO counts:YES];
+            return;
         case SGDJNoteHidden:
             if (_hidden[note.song]) return;   // one tap can come as two calls of Spotify's
             _hidden[note.song] = note;
@@ -345,15 +395,22 @@ static BOOL touches(SGDJNote *note, NSInteger alone) {
             [self save:note up:YES counts:NO];
             return;
         case SGDJNoteQueued:
-        case SGDJNoteOwn: if (!waits) [self chosen:note]; return;
+        case SGDJNoteOwn: if (!waits && SGDJHeardOut(note)) [self heard:note]; return;
         case SGDJNotePlayed: break;
         case SGDJNoteRemoved: return;   // tidying up a playlist
         default: return;                // only written down, or of a newer version
     }
-    [_played addObject:note.song];
+    // One that was liked while it played for the first time counts now, however it ended, and one liked later counted then.
+    BOOL during = ![self hasPlayed:note.song] && _liked[note.song].doubleValue >= note.at - MAX(note.lasted, note.heard) - 5;
     BOOL quick = note.end == SGDJEndSkipped && note.heard < SGDJQuick && !note.asked;
+    if (during) _moved[note.song] = @([self likes:YES weight:1 from:note]);
+    else if (!quick && (note.end == SGDJEndSkipped || (SGDJHeardOut(note) && !waits))) [self loves:note];
+    [_played addObject:note.song];
     if (!quick || note.at - _quick.lastObject.at > 30) {
-        if (!_searches) for (SGDJNote *one in _quick) [self learn:NO from:one];
+        if (!_searches) for (SGDJNote *one in _quick) {
+            [self loves:one];
+            [self learn:NO from:one];
+        }
         [_quick removeAllObjects];
         _searches = NO;
     }
@@ -422,7 +479,27 @@ static BOOL touches(SGDJNote *note, NSInteger alone) {
     return 2 * sum;
 }
 
-- (double)worthOf:(SGDJNote *)note late:(BOOL)late { return [self leanTo:note.traits late:late at:note.at]; }
+// How uncertain a score is, as a deviation squared, and `most` for one that nothing was learned for.
+static double doubtOf(SGDJScore *score, double most, double now) { return score ? score->doubtAtStart + (score->doubt - score->doubtAtStart) * [score staysAt:now] : most; }
+
+- (double)leanToSong:(SGDJNote *)note late:(BOOL)late {
+    NSDictionary<NSString *, NSNumber *> *numbers = note.facts.numbers;
+    __block double sum = [self leanTo:note.traits late:late at:note.at];
+    [self traitsOf:note each:^(NSString *subject, NSString *name, double part) {
+        if (numbers[subject]) sum += 2 * (self->_told[subject] ? part / SGDJNumberCounts : part) * [self scoreFor:subject at:note.at];   // what the listener said counts in full
+    }];
+    return sum;
+}
+
+- (double)worthOf:(SGDJNote *)note late:(BOOL)late {
+    double now = note.at;
+    __block double doubt = doubtOf(_scores[note.artist], 0.49, now);
+    [self traitsOf:note each:^(NSString *subject, NSString *name, double part) { if (!isLate(subject)) doubt += part * part * doubtOf(self->_scores[subject], 0.25, now); }];
+    BOOL again = [self hasPlayed:note.song];
+    double likes = _told[note.artist] || again ? 0 : [_liking[note.artist] meanAt:now], ends = note.artist ? [self scoreFor:note.artist at:now] : 0;
+    if (again && !_told[note.artist]) ends = MIN(0, ends);   // an artist whose songs are finished comes with other songs, or the same ones would play again and again
+    return [self leanToSong:note late:late] + 2 * (SGDJCounts.artist * ends + SGDJCounts.likes * likes + SGDJCounts.unsure * sqrt(doubt));
+}
 
 - (BOOL)leansAt:(double)now {
     for (NSString *subject in [_scores.allKeys arrayByAddingObjectsFromArray:_told.allKeys ?: @[]]) if (SGDJIsTrait(subject) && fabs([self scoreFor:subject at:now]) >= kLeans) return YES;

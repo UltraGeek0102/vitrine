@@ -838,6 +838,200 @@ static void records(void) {
     }
 }
 
+// The tempo, the years, the language and how many people play a song.
+static void numbers(void) {
+    printf("\nWhat the numbers of a song say:\n");
+    SGDJParts counts = SGDJCounts;
+    SGDJCounts.unsure = SGDJCounts.likes = 0;
+    SGDJSong *(^song)(double, NSString *, NSString *, NSInteger) = ^(double tempo, NSString *date, NSString *language, NSInteger popularity) {
+        SGDJSong *one = [SGDJSong new];
+        one.tempo = tempo; one.date = date; one.language = language; one.popularity = popularity;
+        return one;
+    };
+    __block int count = 0;
+    SGDJNote *(^with)(SGDJSong *, double) = ^(SGDJSong *facts, double heard) {
+        count++;
+        SGDJNote *one = played(kStart - kDay + 300 * count, [NSString stringWithFormat:@"m%d", count], heard);
+        one.facts = facts;
+        return one;
+    };
+    double now = kStart;
+    double (^lean)(SGDJTaste *, SGDJSong *) = ^(SGDJTaste *taste, SGDJSong *one) {
+        SGDJNote *asked = [SGDJNote new];
+        asked.at = now;
+        asked.kind = -1;
+        asked.facts = one;
+        return [taste worthOf:asked late:NO];
+    };
+    SGDJSong *(^beats)(double) = ^(double tempo) { return song(tempo, nil, nil, -1); }, *(^from)(NSString *) = ^(NSString *date) { return song(0, date, nil, -1); }, *(^in)(NSString *) = ^(NSString *language) { return song(0, nil, language, -1); },
+        *(^known)(NSInteger) = ^(NSInteger popularity) { return song(0, nil, nil, popularity); };
+    NSMutableArray *notes = [NSMutableArray array];
+    for (int i = 0; i < 15; i++) {
+        [notes addObject:with(song(91, @"1991-02-01", @"es", 5), 200)];
+        [notes addObject:with(song(128, @"2020", @"en", 90), 40)];
+    }
+    SGDJTaste *taste = tasteOf(notes);
+    CHECK(lean(taste, beats(91)) > 0.15 && fabs(lean(taste, beats(182)) - lean(taste, beats(91))) < 1e-9 && lean(taste, beats(128)) < -0.15, "a tempo they like is liked at twice the beats too (%.2f, %.2f), and not another (%.2f)", lean(taste, beats(91)), lean(taste, beats(182)), lean(taste, beats(128)));
+    CHECK(lean(taste, beats(94)) > 0.6 * lean(taste, beats(91)) && lean(taste, beats(94)) < lean(taste, beats(91)), "one near it nearly as much");
+    CHECK(lean(taste, from(@"1989")) > 0.1 && lean(taste, from(@"2020")) < -0.1 && lean(taste, from(@"1960")) == 0, "years near those they like, not those they skip, and nothing of others");
+    SGDJSong *again = from(@"2015");
+    again.recording = @"USABC9100001";
+    CHECK(lean(taste, again) > 0.1, "a new edition of an old song is an old song");
+    CHECK(lean(taste, in(@"es")) > 0.1 && lean(taste, in(@"en")) < -0.1 && lean(taste, in(@"fr")) == 0, "languages");
+    CHECK(lean(taste, known(5)) > 0.1 && lean(taste, known(95)) < -0.1, "and songs that few or many people play");
+    CHECK(lean(taste, song(0, nil, nil, -1)) == 0 && lean(taste, nil) == 0 && lean(tasteOf(@[]), song(91, @"1991", @"es", 5)) == 0, "nothing known, nothing said");
+    CHECK([taste leansAt:now], "the DJ looks for them");
+    SGDJThought *said = thought(taste, @"sound:language:es", now);
+    CHECK(said.likes && said.songs == 15 && !said.skipped && thought(taste, @"sound:year:2020", now).skipped == 15, "the page can say each, with the songs it rests on");
+    taste.told = SGDJToldAlso(nil, @"sound:language:es", nil, SGDJWordLess, now);
+    CHECK(lean(taste, in(@"es")) < -2, "what the listener says goes first");
+    taste.told = nil;
+    [taste forget:@"sound:language:es" at:now];
+    CHECK(lean(taste, in(@"es")) == 0 && lean(taste, from(@"1991")) > 0.1, "one can be forgotten without the others");
+    SGDJNote *like = with(song(91, @"1991", @"es", 5), 0);
+    like.what = SGDJNoteLiked;
+    CHECK(lean(tasteOf(@[like]), in(@"es")) > 0, "a like counts for them");
+    SGDJSong *later = in(@"es");
+    NSUInteger before = later.numbers.count;
+    [later read:SGPBParse([NSData dataWithBytes:"\xb2\x01\x02" "en" length:5]) kind:SGMetadataTrack];
+    CHECK(before == 1 && later.numbers[@"sound:language:en"] && !later.numbers[@"sound:language:es"], "what Spotify says later of a song counts");
+    SGDJCounts = counts;
+}
+
+// What the listener really likes, beside what they let play.
+static void loves(void) {
+    printf("\nWhat they like, and not only let play:\n");
+    SGDJParts counts = SGDJCounts;
+    SGDJCounts.unsure = SGDJCounts.artist = 0;
+    double now = kStart;
+    __block int count = 0;
+    SGDJNote *(^by)(NSString *, double) = ^(NSString *artist, double heard) {
+        count++;
+        SGDJNote *one = played(kStart - 5 * kDay + 300 * count, [NSString stringWithFormat:@"l%d", count], heard);
+        one.artist = one.artistName = artist;
+        one.traits = nil;
+        one.kind = SGDJKindNew;
+        return one;
+    };
+    SGDJNote *(^what)(SGDJNoteKind, SGDJNote *, double) = ^(SGDJNoteKind kind, SGDJNote *of, double after) {
+        SGDJNote *one = played(of.at + after, of.song, 0);
+        one.what = kind;
+        one.song = of.song;
+        one.artist = one.artistName = of.artist;
+        one.traits = nil;
+        return one;
+    };
+    double (^worth)(NSArray<SGDJNote *> *, NSString *) = ^(NSArray<SGDJNote *> *notes, NSString *artist) {
+        SGDJNote *one = [SGDJNote new];
+        one.at = now;
+        one.kind = -1;
+        one.artist = artist;
+        return [tasteOf(notes) worthOf:one late:NO];
+    };
+    NSString *safe = @"spotify:artist:safe", *dear = @"spotify:artist:dear";
+    NSMutableArray<SGDJNote *> *notes = [NSMutableArray array];
+    for (int i = 0; i < 8; i++) {
+        [notes addObject:by(safe, 200)];
+        SGDJNote *one = by(dear, 200);
+        if (i % 2) [notes addObject:what(SGDJNoteLiked, one, -20)];
+        [notes addObject:one];
+    }
+    CHECK(worth(notes, dear) > 0.8 && worth(notes, safe) < 0.05, "both always play to their end, and the one they like comes first (%.2f, %.2f)", worth(notes, dear), worth(notes, safe));
+    SGDJNote *one = by(dear, 200), *again = by(dear, 200), *late = what(SGDJNoteLiked, one, 4000), *early = what(SGDJNoteLiked, one, -20);
+    again.again = 1;
+    double liked = worth(@[early, one], dear);
+    CHECK(liked > 0.3 && worth(@[one], dear) < 0 && worth(@[one], dear) > -0.1, "one like says much, and none very little (%.2f, %.2f)", liked, worth(@[one], dear));
+    CHECK(worth(@[one, late], dear) > 0.3 && fabs(worth(@[one, late], dear) - liked) < 0.1, "a like after the song is one too (%.2f)", worth(@[one, late], dear));
+    CHECK(worth(@[again], dear) > 0.3 && worth(@[one, what(SGDJNoteAdded, one, -5)], dear) > 0.3, "so is playing it again, or adding it to a playlist");
+    SGDJNote *before = [SGDJNote new];
+    before.at = now;
+    before.kind = -1;
+    before.artist = dear;
+    before.song = notes.lastObject.song;
+    CHECK([tasteOf(notes) worthOf:before late:NO] == 0, "it brings other songs of the artist, not those that played");
+    SGDJNote *asks = [SGDJNote new];
+    asks.at = now;
+    asks.kind = -1;
+    asks.artist = dear;
+    CHECK([tasteOf(notes) leanToSong:asks late:NO] == 0, "which songs of a source come goes by it, not which source");
+    double undone = worth(@[early, one, what(SGDJNoteUnliked, one, 5000)], dear), after = worth(@[one, late, what(SGDJNoteUnliked, one, 5000)], dear);
+    CHECK(undone < 0.05 && after < 0.05, "an unlike takes it back (%.2f, %.2f)", undone, after);
+    SGDJNote *own = what(SGDJNoteOwn, one, kDay);
+    own.heard = 200;
+    own.end = SGDJEndFinished;
+    CHECK(worth(@[early, one, own, what(SGDJNoteUnliked, one, 2 * kDay)], dear) < worth(@[one, own], dear) + 0.05, "an unlike takes back the like and nothing else, though the song played since");
+    SGDJNote *left = by(dear, 60);
+    left.end = SGDJEndOther;
+    left.cut = SGDJCutOther;
+    CHECK(worth(@[what(SGDJNoteLiked, left, -20), left], dear) > 0.3 && worth(@[left], dear) == 0, "a like counts though the song was cut off");
+    CHECK(worth(@[one, own], dear) > 0.1, "playing it by themselves later says something (%.2f)", worth(@[one, own], dear));
+    SGDJNote *known = by(dear, 200);
+    known.kind = SGDJKindFamiliar;
+    CHECK(worth(@[known], dear) == 0, "a song that they know can be liked already, so no like says nothing");
+    NSMutableArray<SGDJNote *> *album = [NSMutableArray array];
+    for (int i = 0; i < 30; i++) [album addObject:what(SGDJNoteAdded, by(dear, 200), 0)];
+    CHECK(worth(album, dear) == 0, "nor do thirty songs that the DJ never played");
+    SGDJTaste *taste = tasteOf(notes);
+    SGDJNote *ask = [SGDJNote new];
+    ask.at = now;
+    ask.kind = -1;
+    ask.artist = dear;
+    taste.told = SGDJToldAlso(nil, dear, nil, SGDJWordWrong, now);
+    CHECK([taste worthOf:ask late:NO] == 0, "no preference is none");
+    taste.told = nil;
+    [taste forget:dear at:now];
+    CHECK([taste worthOf:ask late:NO] == 0, "and it is forgotten with the artist");
+    SGDJNote *next = by(dear, 200), *undo = what(SGDJNoteUnliked, notes.lastObject, 0);
+    next.at = now + 100;
+    undo.at = now + 200;
+    ask.at = now + 300;
+    [taste take:next];
+    double without = [taste worthOf:ask late:NO];
+    [taste take:undo];
+    CHECK([taste worthOf:ask late:NO] > without - 0.02, "an unlike does not take back what was forgotten");
+    SGDJCounts = counts;
+    double new = worth(notes, @"spotify:artist:new");
+    CHECK(new > worth(notes, safe) - 0.5 && new < worth(notes, dear), "an artist that the DJ knows nothing of comes nearly as often as the safe one, and less than the one they like (%.2f, %.2f, %.2f)", worth(notes, safe), new, worth(notes, dear));
+
+    // Whether an artist's songs are finished, without any like.
+    SGDJCounts.unsure = SGDJCounts.likes = 0;
+    NSString *left_ = @"spotify:artist:left";
+    NSMutableArray<SGDJNote *> *both = [NSMutableArray array];
+    for (int i = 0; i < 5; i++) [both addObjectsFromArray:@[by(safe, 200), by(left_, 60)]];
+    double (^of)(NSString *, NSString *, NSDictionary *) = ^(NSString *artist, NSString *song, NSDictionary *told) {
+        SGDJNote *one = [SGDJNote new];
+        one.at = now;
+        one.kind = -1;
+        one.artist = artist;
+        one.song = song;
+        SGDJTaste *taste = tasteOf(both);
+        taste.told = told;
+        return [taste worthOf:one late:NO];
+    };
+    CHECK(of(safe, @"spotify:track:other", nil) > 0.3 && of(left_, @"spotify:track:other", nil) < -0.3 && of(nil, @"spotify:track:other", nil) == 0, "an artist whose songs they finish comes more often than one whose songs they leave (%.2f, %.2f)", of(safe, @"spotify:track:other", nil), of(left_, @"spotify:track:other", nil));
+    CHECK(of(safe, both[0].song, nil) == 0 && of(left_, both[1].song, nil) < -0.3 && of(safe, both[0].song, SGDJToldAlso(nil, safe, nil, SGDJWordMore, now)) > 1, "with other songs than those that played, unless they said that they want more of the artist");
+    SGDJCounts = counts;
+    SGDJCounts.artist = SGDJCounts.unsure = 0;
+    NSMutableArray<SGDJNote *> *search = [NSMutableArray array];
+    for (int i = 0; i < 4; i++) {
+        SGDJNote *one = by(dear, 4);
+        one.at = kStart - 1000 + 5 * i;
+        [search addObject:one];
+    }
+    [search addObject:by(safe, 200)];
+    search.lastObject.at = kStart - 700;
+    CHECK(worth(search, dear) == 0 && worth(@[search[0], search.lastObject], dear) < 0, "the skips of a search say nothing of what they like, a quick skip by itself does");
+    SGDJNote *first = by(dear, 200), *early2 = what(SGDJNoteLiked, first, -2 * kDay), *own2 = what(SGDJNoteOwn, first, 1000);
+    own2.heard = 200;
+    own2.end = SGDJEndFinished;
+    CHECK(worth(@[early2, first, own2], dear) > 0 && fabs(worth(@[early2, first, own2, what(SGDJNoteUnliked, first, 2000)], dear) - worth(@[early2, first, own2], dear)) < 0.001, "an unlike takes nothing back when its like did not count");
+    // A song that they let play counts for its artist's likes only once it is clear that they heard it.
+    SGDJNote *quiet = by(dear, 200), *touch = by(safe, 60);
+    quiet.alone = 5;
+    CHECK(worth(@[quiet], dear) == 0 && worth(@[quiet, touch], dear) < 0, "that a song was not liked says nothing while the room can be empty");
+    SGDJCounts = counts;
+}
+
 // 14 songs that were looked at: one by an artist who is left out, two by one who is mostly skipped of whom one was let in, one that nothing is known of.
 static SGDJDraw *drawing(SGDJTaste *taste, double at) {
     static NSString *const kIds = @"ABCDEFGHIJKLMN";
@@ -886,7 +1080,7 @@ static void choices(void) {
     NSDictionary *odds = [draw oddsOf:draw.kept], *plain = [evening oddsOf:@[songs[4], songs[7]]], *hour = [late oddsOf:@[songs[4], songs[7]]];
     CHECK(able.count == SGDJSetMost && ![able containsObject:songs[2]] && ![able containsObject:songs[5]], "it is drawn from the songs that the rules let in");
     CHECK(fabs(chance(odds, songs[6]) / chance(odds, songs[4]) - 0.25) < 0.01, "a song of an artist who comes one time in four has a quarter of the chance of one like it (%.3f, %.3f)", chance(odds, songs[6]), chance(odds, songs[4]));
-    CHECK(worth(plain, songs[4]) == 0 && worth(hour, songs[4]) > 0.3 && worth(hour, songs[7]) < -0.3 && chance(hour, songs[4]) > chance(plain, songs[4]) && chance(hour, songs[7]) < chance(plain, songs[7]),
+    CHECK(fabs(worth(plain, songs[4]) - worth(plain, songs[7])) < 0.01 && worth(hour, songs[4]) - worth(hour, songs[7]) > 0.6 && chance(hour, songs[4]) > chance(plain, songs[4]) && chance(hour, songs[7]) < chance(plain, songs[7]),
           "late in the evening what the hour adds is in the worth that is written down, as in the draw (a calm song %.2f, a lively one %.2f)", worth(hour, songs[4]), worth(hour, songs[7]));
     SGDJDraw *radio = drawing(taste, kStart);
     radio.first = songs[6];
@@ -912,7 +1106,8 @@ static void choices(void) {
     SGDJNote *one = [draw noteOf:set], *back = [SGDJNote noteOf:bare(one.line)];
     printf("      %s\n", [bare(one.line) stringByReplacingOccurrencesOfString:@"\t" withString:@"|"].UTF8String);
     NSArray<NSString *> *parts = [back.context componentsSeparatedByString:@";"], *each = [parts.lastObject componentsSeparatedByString:@","];
-    CHECK(back.what == SGDJNoteChoice && back.at == kStart && [back.source isEqual:draw.source.uri] && back.kind == SGDJKindMix && [parts[0] isEqual:@"1:0.125:9:50"] && each.count == 14, "the line has the rules, the source, and all songs that were looked at");
+    NSString *rules = [NSString stringWithFormat:@"%d:0.125:9:50", SGDJRules];
+    CHECK(back.what == SGDJNoteChoice && back.at == kStart && [back.source isEqual:draw.source.uri] && back.kind == SGDJKindMix && [parts[0] isEqual:rules] && each.count == 14, "the line has the rules, the source, and all songs that were looked at");
     NSString *hundredths = [NSString stringWithFormat:@"%.0f", 100 * worth(odds, songs[4])];
     CHECK([each filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF CONTAINS '+'"]].count == 6 && [each[2] containsString:@"!"] && [each[5] containsString:@"?"] && ([each[13] hasSuffix:@"+"] || [each[13] hasSuffix:@"."]) &&
           [each[4] hasSuffix:hundredths], "which ones the set has, which a rule left out, and what each was worth");
@@ -1122,6 +1317,8 @@ int DJLearnChecks(void) {
     finds();
     records();
     honest();
+    numbers();
+    loves();
     asks();
     odds();
     choices();

@@ -3,6 +3,7 @@
 // Spotify gives no number for energy or danceability. Foundation only (harness/vitrine-dj).
 #import "SGDJOrder.h"
 
+static const double SGDJNumberCounts = 0.4;
 @interface SGDJSong : SGDJSound
 @property (nonatomic, copy) NSString *song;             // its address
 @property (nonatomic) double at;                        // Unix seconds, when Spotify said it
@@ -17,5 +18,14 @@
 @property (nonatomic, copy) NSString *language, *version, *recording;   // "en", and "zxx" for no words; "Remastered 2011"; its ISRC, one for all albums it is on, with the year it was given in the 6th and 7th place
 @property (nonatomic) NSInteger sung;                   // in a hundred, how much of it is sung. -1 when it was not asked for (SGDJSinging.h)
 @property (nonatomic, readonly) NSString *line;         // with its newline
+// What its numbers say, for the scores: a tempo, years, a language and how many people play it, by names with SGDJTraitPrefix, each with how much it counts (SGDJNumberCounts at most). A number between two points
+// counts for both. In a simulation the DJ found more songs that somebody with such a taste hears to the end (harness/vitrine-dj/replay.m).
+//   beats:0 to 5   SGDJBeatsAt, each 2^(1/6) times the last. 80 and 160 are the same
+//   year:1990      ten years apart, from 1950
+//   language:es    zxx for a song without words
+//   played:0 to 2  by few, some and many
+@property (nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *numbers;
 + (instancetype)songOf:(NSString *)line;                // nil for a line that is none
 @end
+
+double SGDJBeatsAt(NSInteger point);   // the beats a minute of a "beats" point, from 64 to under 128

@@ -360,10 +360,10 @@ static NSDictionary<NSString *, NSNumber *> *weights(void) {
     SGDJTaste *taste = SGDJTasteNow();
     double at = unixNow();
     BOOL late = !SGDJWanted(sSources);   // the hour does not change what they asked for
-    for (SGDJSource *source in sKind ? @[] : sSources) if (source.traits.count) {   // not for a kind that was asked for
+    for (SGDJSource *source in sKind ? @[] : sSources) if (source.looked.count) {   // not for a kind that was asked for
         double lean = 0;
-        for (NSArray<NSString *> *song in source.traits) lean += [taste leanTo:song late:late at:at];
-        if (taste) weights[source.uri] = @([weights[source.uri] doubleValue] + MIN(1.6, MAX(-1.6, lean / source.traits.count)));
+        for (SGDJSong *song in source.looked) lean += [taste leanToSong:SGDJCandidate(song.song, song, source, at) late:late];
+        if (taste) weights[source.uri] = @([weights[source.uri] doubleValue] + MIN(1.6, MAX(-1.6, lean / source.looked.count)));
     }
     double fitting = sKind ? 0 : SGDJFitting(sSources);
     if (fitting) for (SGDJSource *source in sSources) if (source.fits) weights[source.uri] = @([weights[source.uri] doubleValue] + fitting);
@@ -810,7 +810,7 @@ static void setFrom(SGDJSource *source, NSUInteger failures, SetDone done) {
             nextSet(failures + 1, done);
             return;
         }
-        if (sounds.count) source.traits = [[sSongs objectsForKeys:[sounds.allKeys filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != %@", find ?: @""]] notFoundMarker:[SGDJSong new]] valueForKey:@"traits"];
+        if (sounds.count) source.looked = [sSongs objectsForKeys:[sounds.allKeys filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != %@", find ?: @""]] notFoundMarker:[SGDJSong new]];
         SGDJDraw *draw = drawOf(source, songs, kept, lets);
         draw.first = first;
         draw.find = find != nil;

@@ -3,7 +3,8 @@
 #import "SGDJTaste.h"
 
 // The version of the rules by which songs are picked, saved with each pick. It goes up with every change to which songs can come or how likely each is.
-enum { SGDJRules = 1 };
+// 1: by its sound and the hour. 2: by its tempo, years, language and popularity, and by what the listener does with the artist's songs too.
+enum { SGDJRules = 2 };
 
 @interface SGDJDraw : NSObject
 @property (nonatomic, strong) SGDJSource *source;

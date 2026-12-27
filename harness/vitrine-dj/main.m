@@ -207,6 +207,11 @@ int main(int argc, const char **argv) {
         }
         if (argc > 3 && !strcmp(argv[1], "replay")) return DJReplay(@(argv[2]), @(argv[3]));
         if (argc > 3 && !strcmp(argv[1], "listeners")) return DJListeners(atoi(argv[2]), atoi(argv[3]), argc > 4 ? [@(argv[4]) componentsSeparatedByString:@","] : nil, argc > 5 ? atof(argv[5]) : 0);
+        if (argc > 4 && !strcmp(argv[1], "ways")) {
+            NSMutableArray<NSString *> *ways = [NSMutableArray array];
+            for (int i = 4; i < argc; i++) [ways addObject:@(argv[i])];
+            return DJWays(atoi(argv[2]), atoi(argv[3]), ways);
+        }
         if (argc > 3 && !strcmp(argv[1], "own")) return DJOwnPlays(atoi(argv[2]), atoi(argv[3]));
         if (argc > 3 && !strcmp(argv[1], "rooms")) return DJRooms(atoi(argv[2]), atoi(argv[3]));
         if (argc > 4 && !strcmp(argv[1], "listener")) {   // a history of one who cares about a feature, to try "replay" on

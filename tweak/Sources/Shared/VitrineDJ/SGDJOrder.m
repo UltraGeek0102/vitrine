@@ -105,18 +105,26 @@ static double said(NSDictionary<NSString *, NSNumber *> *words, NSArray<NSString
     return sum;
 }
 
+@interface SGDJSound ()
+@property (atomic, copy) NSArray<NSString *> *known;   // its traits, worked out once. Atomic, as a song of the history can be asked from two queues
+@end
 @implementation SGDJSound
 - (instancetype)init {
     if ((self = [super init])) _key = -1;
     return self;
 }
+- (void)setTempo:(double)tempo {
+    _tempo = tempo;
+    self.known = nil;
+}
+
 - (void)read:(NSArray<SGPBField *> *)message kind:(uint64_t)kind {
     if (kind == SGDJMetadataTempo) {
         // AudioAttributes: the tempo as a double, and the key with its place on the wheel DJs use, "12B" for E major and "12A" for its relative minor.
         NSData *tempo = SGPBFirst(message, 1).payload;
         double beats = 0;
         if (tempo.length == sizeof beats) memcpy(&beats, tempo.bytes, sizeof beats);
-        _tempo = isfinite(beats) && beats > 0 ? beats : 0;
+        self.tempo = isfinite(beats) && beats > 0 ? beats : 0;
         NSInteger place = SGPBText(SGPBFirst(SGPBParse(SGPBFirst(SGPBParse(SGPBFirst(message, 2).payload), 3).payload), 1)).integerValue;
         _key = place >= 1 && place <= 12 ? place - 1 : -1;
         return;
@@ -126,12 +134,15 @@ static double said(NSDictionary<NSString *, NSNumber *> *words, NSArray<NSString
 
 - (void)setWords:(NSDictionary<NSString *, NSNumber *> *)words {
     _words = [words copy];
+    self.known = nil;
     double up = said(_words, @[@"energetic", @"upbeat", @"pump up", @"fast", @"party", @"hype", @"dance", @"club", @"intense", @"aggressive"]),
            down = said(_words, @[@"calm", @"chill", @"soft", @"slow", @"quiet", @"mellow", @"peaceful", @"soothing", @"relaxing", @"tranquil", @"gentle", @"sleep"]);
     _lively = up + down > 0 ? (up - down) / (up + down) : 0;
 }
 
 - (NSArray<NSString *> *)traits {
+    NSArray<NSString *> *known = self.known;
+    if (known) return known;
     NSMutableArray<NSString *> *traits = [NSMutableArray array];
     NSString *genre = SGDJGenreOf(_words, nil);
     if (genre) [traits addObject:genre];
@@ -151,6 +162,7 @@ static double said(NSDictionary<NSString *, NSNumber *> *words, NSArray<NSString
     if (pace) [traits addObject:pace > 0 ? @"fast" : @"slow"];
     else if (beats >= 90 && beats < 125) [traits addObject:@"medium"];
     for (NSUInteger i = 0; i < traits.count; i++) traits[i] = [SGDJTraitPrefix stringByAppendingString:traits[i]];
+    self.known = traits;
     return traits;
 }
 @end

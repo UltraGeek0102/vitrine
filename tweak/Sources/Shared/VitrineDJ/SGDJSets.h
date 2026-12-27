@@ -38,7 +38,7 @@ enum { SGDJLooks = 3 };   // mixes left out for one set before those not looked 
 // What the listener did that a radio answers.
 typedef NS_ENUM(NSInteger, SGDJCause) { SGDJCauseNone, SGDJCauseQueued, SGDJCauseLiked, SGDJCauseEnded };   // the last: their album or playlist is over
 
-@class SGDJNote;
+@class SGDJSong, SGDJNote;
 @interface SGDJSource : NSObject
 + (instancetype)source:(NSString *)uri kind:(SGDJKind)kind;
 @property (nonatomic, copy) NSString *uri;   // what Spotify lists the songs of: a playlist, a station or a search
@@ -54,7 +54,7 @@ typedef NS_ENUM(NSInteger, SGDJCause) { SGDJCauseNone, SGDJCauseQueued, SGDJCaus
 @property (nonatomic) BOOL matched;   // `tracks` has the ones that go together best first (SGDJMatch.h): a set is picked from the nearest third, or the nearest 14 of a short one
 @property (nonatomic) BOOL ordered;   // an album, played from its start in its order
 @property (nonatomic, copy) NSArray<NSString *> *artists;   // the main one of each of `tracks`, by address, an artist once for each song; nil until read
-@property (nonatomic, copy) NSArray<NSArray<NSString *> *> *traits;   // of the songs of it that were looked up last (SGDJOrder.h), nil until then
+@property (nonatomic, copy) NSArray<SGDJSong *> *looked;   // what the songs of it are that were looked up last, nil until then
 @property (nonatomic) NSUInteger pool;   // how many songs the last SGDJPickSongs drew from, each as likely as the others; 0 when chance had no part
 @property (nonatomic) double chance;   // SGDJChances' of when it was picked last, and among how many: 0 when chance had no part
 @property (nonatomic) NSUInteger rivals;
