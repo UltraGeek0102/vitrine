@@ -2952,11 +2952,11 @@ Settings language, under Look on the main page of Mod Settings, picks the langua
 The choice is stored under `spotifyglass.language` (`SGKeyLanguage`) as a language code (`en` for English). With nothing
 stored the page shows Automatic (picking Automatic removes the key), which follows the language Spotify itself is shown in: the first of `NSBundle.mainBundle.preferredLocalizations`,
 and English when there is no translation for that language. A regional form uses its language's translation
-(`fr-CA` uses `fr`), except Chinese, where only `zh-Hans` matches and every other form gets English, as there is no table in the
-traditional script. The language is read once, at the first text
+(`fr-CA` uses `fr`), except Chinese, where `zh-Hans` and `zh-Hant` each use their own table (including forms such as `zh-Hant-TW`);
+forms without an explicit script fall back to English. The language is read once, at the first text
 drawn, so a change needs a restart of Spotify and counts in the restart bar.
 
-The text in the code is English. There are twelve translations: `zh-Hans`, `nl`, `fr`, `de`, `it`, `ja`, `ko`,
+The text in the code is English. There are thirteen translations: `zh-Hans`, `zh-Hant`, `nl`, `fr`, `de`, `it`, `ja`, `ko`,
 `pl`, `pt-BR`, `es`, `ru` and `vi`. Each is a table compiled into the tweak, `Core/Languages/<code>.m` (with `_` for `-`
 in the file name), because the tweak ships no resource bundle. A language model wrote them and no speaker has checked
 them. The page says so.
