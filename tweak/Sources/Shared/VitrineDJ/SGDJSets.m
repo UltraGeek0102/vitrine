@@ -75,6 +75,54 @@ SGDJSource *SGDJNextSource(NSArray<SGDJSource *> *sources, NSUInteger set, NSStr
     return nil;
 }
 
+// SGDJNextSource again, with what is left of the chance in place of a draw.
+NSDictionary<NSString *, NSNumber *> *SGDJChances(NSArray<SGDJSource *> *sources, NSUInteger set, NSString *last, NSDictionary<NSString *, NSNumber *> *taste) {
+    NSMutableDictionary<NSString *, NSNumber *> *chances = [NSMutableDictionary dictionary];
+    void (^share)(NSArray<SGDJSource *> *, double) = ^(NSArray<SGDJSource *> *some, double chance) {
+        double total = 0;
+        for (SGDJSource *source in some) total += source.share * exp2([taste[source.uri] doubleValue]);
+        for (SGDJSource *source in some) chances[source.uri] = @(chances[source.uri].doubleValue + chance * source.share * exp2([taste[source.uri] doubleValue]) / total);
+    };
+    double (^keeps)(NSInteger) = ^(NSInteger kind) { return MIN(1, [(taste[SGDJKindSubject(kind)] ?: @1) doubleValue]); };
+    NSArray<SGDJSource *> *able = [sources filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"spent == NO AND missed == NO"]];
+    NSInteger most = [[able valueForKeyPath:@"@max.leaning"] integerValue];
+    if (most > 0) {
+        share([able filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"leaning == %ld", (long)most]], 1);
+        return chances;
+    }
+    double left = 1;
+    for (SGDJKind kind = SGDJKindHoliday; kind <= SGDJKindYear; kind++) {
+        NSArray<SGDJSource *> *some = [able filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"kind == %ld AND held == NO", (long)kind]];
+        if (!some.count || [[sources filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"kind == %ld AND uri == %@", (long)kind, last]] count]) continue;
+        double now = left * keeps(kind) / ((kind == SGDJKindHoliday ? SGDJHolidayEvery : SGDJYearEvery) - 1);
+        share(some, now);
+        left -= now;
+    }
+    SGDJSource *again = [able filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"uri == %@", last]].lastObject;
+    for (int held = 0; held < 2; held++) {
+        NSMutableOrderedSet<NSNumber *> *kinds = [NSMutableOrderedSet orderedSet];   // in the order of their turns, each once
+        for (NSUInteger turn = 0; turn < kTurnCount; turn++) [kinds addObject:@(kTurns[(set + turn) % kTurnCount])];
+        NSArray<SGDJSource *> *first;
+        for (NSNumber *kind in kinds) {
+            NSArray<SGDJSource *> *some = [able filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(SGDJSource *source, NSDictionary *b) { return source.kind == kind.integerValue && source.held == held && source != again; }]];
+            if (!some.count) continue;
+            first = first ?: some;
+            double now = left * keeps(kind.integerValue);
+            share(some, now);
+            left -= now;
+        }
+        if (first) {   // all of them passed: the first one has its turn all the same
+            share(first, left);
+            return chances;
+        }
+        if (again && again.held == held) {
+            chances[again.uri] = @(chances[again.uri].doubleValue + left);
+            return chances;
+        }
+    }
+    return chances;
+}
+
 NSArray<SGDJSource *> *SGDJUnalike(NSArray<SGDJSource *> *sources, NSString *last, NSUInteger most, double (^random)(void)) {
     static const SGDJKind order[] = { SGDJKindMix, SGDJKindPopular, SGDJKindNew, SGDJKindRadio, SGDJKindFamiliar, SGDJKindNow, SGDJKindHoliday, SGDJKindYear };
     NSMutableArray<NSMutableArray<SGDJSource *> *> *kinds = [NSMutableArray array];
@@ -142,6 +190,7 @@ void SGDJJudge(SGDJSource *mix, NSMutableArray<SGDJSource *> *sources, BOOL comp
 }
 
 NSArray<NSString *> *SGDJPickSongs(SGDJSource *source, NSSet<NSString *> *recent, NSUInteger most, double (^random)(void)) {
+    source.pool = 0;
     if (source.ordered) {
         NSArray *tracks = source.tracks;
         NSUInteger count = MIN(tracks.count, most);
@@ -157,6 +206,7 @@ NSArray<NSString *> *SGDJPickSongs(SGDJSource *source, NSSet<NSString *> *recent
         source.first = nil;
     } else if (left.count < SGDJSetMinimum) return songs;
     NSUInteger from = source.matched ? MAX(most, left.count / 3) : left.count;
+    source.pool = MIN(from, left.count);
     for (; songs.count < most && left.count; from--) {
         NSUInteger count = MIN(from, left.count), i = MIN((NSUInteger)(random() * count), count - 1);
         [songs addObject:left[i]];
@@ -166,6 +216,15 @@ NSArray<NSString *> *SGDJPickSongs(SGDJSource *source, NSSet<NSString *> *recent
 }
 
 static const double kLeanMost = 1.6;
+// How likely each of `songs` is beside the others, against them so that a listener who skips a lot does not make them all alike.
+static NSMutableArray<NSNumber *> *leaning(NSArray<NSString *> *songs, double (^lean)(NSString *)) {
+    NSMutableArray<NSNumber *> *leans = [NSMutableArray array], *chances = [NSMutableArray array];
+    for (NSString *song in songs) [leans addObject:@(lean(song))];
+    double middle = [[leans valueForKeyPath:@"@avg.self"] doubleValue];
+    for (NSNumber *one in leans) [chances addObject:@(exp2(MIN(kLeanMost, MAX(-kLeanMost, one.doubleValue - middle))))];
+    return chances;
+}
+
 NSArray<NSString *> *SGDJLeaned(NSArray<NSString *> *songs, BOOL stays, NSUInteger most, double (^lean)(NSString *), double (^random)(void)) {
     if (songs.count <= most) return songs;
     NSMutableArray<NSString *> *left = [songs mutableCopy], *some = [NSMutableArray array];
@@ -173,11 +232,7 @@ NSArray<NSString *> *SGDJLeaned(NSArray<NSString *> *songs, BOOL stays, NSUInteg
         [some addObject:left[0]];
         [left removeObjectAtIndex:0];
     }
-    // Against the others here, so that a listener who skips a lot does not make them all alike.
-    NSMutableArray<NSNumber *> *leans = [NSMutableArray array], *chances = [NSMutableArray array];
-    for (NSString *song in left) [leans addObject:@(lean(song))];
-    double middle = [[leans valueForKeyPath:@"@avg.self"] doubleValue];
-    for (NSNumber *one in leans) [chances addObject:@(exp2(MIN(kLeanMost, MAX(-kLeanMost, one.doubleValue - middle))))];
+    NSMutableArray<NSNumber *> *chances = leaning(left, lean);
     while (some.count < most) {
         double at = random() * [[chances valueForKeyPath:@"@sum.self"] doubleValue];
         NSUInteger i = 0;
@@ -187,6 +242,27 @@ NSArray<NSString *> *SGDJLeaned(NSArray<NSString *> *songs, BOOL stays, NSUInteg
         [chances removeObjectAtIndex:i];
     }
     return some;
+}
+
+NSArray<NSNumber *> *SGDJDrawn(NSArray<NSString *> *songs, BOOL stays, NSUInteger count, double (^lean)(NSString *)) {
+    NSMutableArray<NSNumber *> *drawn = [NSMutableArray array];
+    if (!songs.count) return drawn;
+    if (stays) {
+        [drawn addObject:@1];
+        songs = [songs subarrayWithRange:NSMakeRange(1, songs.count - 1)];
+        count = count ? count - 1 : 0;
+    }
+    NSArray<NSNumber *> *chances = leaning(songs, lean);
+    // As if each song came at a random time, those that are likelier sooner: the draw ends at the time by which `count` of them have come.
+    double from = 0, to = 1e6;
+    for (int step = 0; count < songs.count && step < 60; step++) {
+        double middle = (from + to) / 2, come = 0;
+        for (NSNumber *one in chances) come += 1 - exp(-one.doubleValue * middle);
+        if (come < count) from = middle;
+        else to = middle;
+    }
+    for (NSNumber *one in chances) [drawn addObject:@(count < songs.count ? 1 - exp(-one.doubleValue * to) : 1)];
+    return drawn;
 }
 
 NSArray<NSString *> *SGDJPickAsked(SGDJSource *request, NSArray<NSString *> *recent, NSSet<NSString *> *given, NSUInteger most) {

@@ -2424,7 +2424,7 @@ const char *const SGLanguage_vi[] = {
     "Let the DJ pick it again", "Để DJ chọn lại bài này",
     "Forget this", "Quên mục này",
     "Learn from what I play", "Học từ những gì tôi nghe",
-    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ học từ những bài bạn nghe hết, bỏ qua, thích, ẩn hoặc thêm vào playlist. DJ học nghệ sĩ, thể loại, tâm trạng và nhịp độ của chúng. Thông tin này ở lại trên iPhone này. Khi tắt, DJ vẫn dùng những gì đã học trước đó.",
+    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. It also keeps a list of all songs you play, with when and how each one ended. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ học từ những bài bạn nghe hết, bỏ qua, thích, ẩn hoặc thêm vào playlist. DJ học nghệ sĩ, thể loại, tâm trạng và nhịp độ của chúng. DJ cũng lưu danh sách mọi bài bạn phát, gồm thời điểm và cách mỗi bài kết thúc. Thông tin này ở lại trên iPhone này. Khi tắt, DJ vẫn dùng những gì đã học trước đó.",
     "What you told the DJ", "Những gì bạn đã nói với DJ",
     "Your choices go before what the DJ learns. An artist you leave out plays only when you ask for that artist.", "Lựa chọn của bạn được ưu tiên hơn những gì DJ học được. Nghệ sĩ bị loại ra chỉ được phát khi bạn yêu cầu nghệ sĩ đó.",
     "Add an artist", "Thêm nghệ sĩ",

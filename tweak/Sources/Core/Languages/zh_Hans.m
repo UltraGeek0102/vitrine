@@ -2424,7 +2424,7 @@ const char *const SGLanguage_zh_Hans[] = {
     "Let the DJ pick it again", "让 DJ 可以再选这首歌",
     "Forget this", "忘记这项",
     "Learn from what I play", "从我听的歌中学习",
-    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ 会从你听完、跳过、点赞、隐藏或加入播放列表的歌曲中学习。它会学习这些歌曲的艺人、流派、情绪和速度。这些信息只留在这部 iPhone 上。关闭后，DJ 仍会使用之前学到的内容。",
+    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. It also keeps a list of all songs you play, with when and how each one ended. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ 会从你听完、跳过、点赞、隐藏或加入播放列表的歌曲中学习。它会学习这些歌曲的艺人、流派、情绪和速度。它还会记录你播放的所有歌曲，以及每首歌何时、如何结束。这些信息只留在这部 iPhone 上。关闭后，DJ 仍会使用之前学到的内容。",
     "What you told the DJ", "你告诉 DJ 的内容",
     "Your choices go before what the DJ learns. An artist you leave out plays only when you ask for that artist.", "你的选择优先于 DJ 学到的内容。被排除的艺人只在你点播该艺人时播放。",
     "Add an artist", "添加艺人",

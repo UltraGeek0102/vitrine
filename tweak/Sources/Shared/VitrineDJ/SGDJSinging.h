@@ -10,3 +10,5 @@ enum { SGDJBeforeSinging = 6 };     // seconds of the intro that stay
 
 // In seconds, 0 for a song that is to start at its beginning: its intro is under 15 s, it sings too late or hardly at all, or the data is not clear.
 double SGDJLateSinging(NSArray<SGPBField *> *voice);
+// In a hundred, how much of the song is sung, -1 when that is not clear.
+NSInteger SGDJSung(NSArray<SGPBField *> *voice);

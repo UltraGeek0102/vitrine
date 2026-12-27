@@ -38,6 +38,7 @@ enum { SGDJLooks = 3 };   // mixes left out for one set before those not looked 
 // What the listener did that a radio answers.
 typedef NS_ENUM(NSInteger, SGDJCause) { SGDJCauseNone, SGDJCauseQueued, SGDJCauseLiked, SGDJCauseEnded };   // the last: their album or playlist is over
 
+@class SGDJNote;
 @interface SGDJSource : NSObject
 + (instancetype)source:(NSString *)uri kind:(SGDJKind)kind;
 @property (nonatomic, copy) NSString *uri;   // what Spotify lists the songs of: a playlist, a station or a search
@@ -54,6 +55,11 @@ typedef NS_ENUM(NSInteger, SGDJCause) { SGDJCauseNone, SGDJCauseQueued, SGDJCaus
 @property (nonatomic) BOOL ordered;   // an album, played from its start in its order
 @property (nonatomic, copy) NSArray<NSString *> *artists;   // the main one of each of `tracks`, by address, an artist once for each song; nil until read
 @property (nonatomic, copy) NSArray<NSArray<NSString *> *> *traits;   // of the songs of it that were looked up last (SGDJOrder.h), nil until then
+@property (nonatomic) NSUInteger pool;   // how many songs the last SGDJPickSongs drew from, each as likely as the others; 0 when chance had no part
+@property (nonatomic) double chance;   // SGDJChances' of when it was picked last, and among how many: 0 when chance had no part
+@property (nonatomic) NSUInteger rivals;
+@property (nonatomic, copy) NSDictionary<NSString *, NSString *> *odds;   // of the songs of the set that was picked last, SGDJOdds' text (SGDJNotebook.h)
+@property (nonatomic, strong) SGDJNote *choice;   // and what that set was chosen from (SGDJDraw.h)
 @property (nonatomic) BOOL played;   // a familiar source that a set came from
 @property (nonatomic) BOOL unproven;   // a mix that Spotify lists for everyone, liked or not, and SGDJJudge has not let play yet
 @property (nonatomic) BOOL spent;   // too few songs left that were not played lately
@@ -73,6 +79,8 @@ typedef NS_ENUM(NSInteger, SGDJCause) { SGDJCauseNone, SGDJCauseQueued, SGDJCaus
 // kind, each point of `taste` doubling the chance. `taste` also has, by a kind's subject (SGDJTaste.h), the chance that the kind keeps its turn. `random` answers 0 up to 1. Nil when every source is spent or missed.
 SGDJSource *SGDJNextSource(NSArray<SGDJSource *> *sources, NSUInteger set, NSString *last,
                            NSDictionary<NSString *, NSNumber *> *taste, double (^random)(void));
+// The chance that SGDJNextSource gives each source, by its address, for the same sources, set and taste. None for those that it cannot give.
+NSDictionary<NSString *, NSNumber *> *SGDJChances(NSArray<SGDJSource *> *sources, NSUInteger set, NSString *last, NSDictionary<NSString *, NSNumber *> *taste);
 // Sources that are unlike each other, `most` of them at most: the kinds take turns, that of `last` at the end, and no source comes twice. For songs to
 // find out what the listener wants now.
 NSArray<SGDJSource *> *SGDJUnalike(NSArray<SGDJSource *> *sources, NSString *last, NSUInteger most, double (^random)(void));
@@ -92,8 +100,10 @@ void SGDJJudge(SGDJSource *mix, NSMutableArray<SGDJSource *> *sources, BOOL comp
 // Up to `most` of the source's songs, none of them in `recent`; empty when fewer than SGDJSetMinimum are left. Takes what
 // `first` and `ordered` ask for off the source.
 NSArray<NSString *> *SGDJPickSongs(SGDJSource *source, NSSet<NSString *> *recent, NSUInteger most, double (^random)(void));
-// `most` of `songs`, by chance, each likelier than the others as `lean` says, a power of two, but 3 times or a third at most: every sound still comes. The first one stays when it has to.
+// `most` of `songs`, in the order they were drawn by chance, each likelier than the others as `lean` says, a power of two, but 3 times or a third at most: every sound still comes. The first one stays when it has to.
 NSArray<NSString *> *SGDJLeaned(NSArray<NSString *> *songs, BOOL stays, NSUInteger most, double (^lean)(NSString *song), double (^random)(void));
+// The chance that each of `songs` is among the first `count` that SGDJLeaned draws, close to it: exact when they lean alike. The first one comes for sure when it `stays`.
+NSArray<NSNumber *> *SGDJDrawn(NSArray<NSString *> *songs, BOOL stays, NSUInteger count, double (^lean)(NSString *song));
 // The same for what the listener asked for in words, from its top. `recent` has the oldest first, and `given` the songs that this request has
 // brought. Songs played lately fit the words as well as they did then, so a request made again plays them, those of longest ago
 // first, where fewer than SGDJAskedLeast others are left. Empty when nothing is, for a request that brought songs already.

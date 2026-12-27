@@ -86,6 +86,7 @@ NSArray<NSDictionary *> *SGDJKeptOf(NSArray<SGDJSet *> *sets) {
         one[@"account"] = set.account;
         one[@"reason"] = set.reason;
         one[@"names"] = set.names;
+        one[@"odds"] = set.odds;
         [kept addObject:one];
     }
     return kept;
@@ -106,10 +107,22 @@ NSArray<SGDJSet *> *SGDJSetsIn(NSArray<NSDictionary *> *kept) {
         set.account = one[@"account"];
         set.reason = one[@"reason"];
         set.names = one[@"names"];
+        set.odds = one[@"odds"];
         set.source.seedName = set.names[@"seed"];
         [sets addObject:set];
     }
     return sets;
+}
+
+#pragma mark - Where a song played from
+
+NSString *SGDJListOf(NSString *context) {
+    if ([context hasPrefix:@"spotify:internal:vitrine-dj:"]) return @"dj";
+    NSArray<NSString *> *parts = [context componentsSeparatedByString:@":"];
+    NSDictionary<NSString *, NSString *> *lists = @{@"album": @"album", @"playlist": @"playlist", @"artist": @"artist", @"collection": @"liked", @"station": @"radio", @"radio": @"radio", @"search": @"search"};
+    // spotify:user:<name>:collection and spotify:user:<name>:playlist:<id>, of older versions.
+    NSString *kind = parts.count > 3 && [parts[1] isEqualToString:@"user"] ? parts[3] : parts.count > 1 ? parts[1] : @"";
+    return lists[kind] ?: @"other";
 }
 
 #pragma mark - A request

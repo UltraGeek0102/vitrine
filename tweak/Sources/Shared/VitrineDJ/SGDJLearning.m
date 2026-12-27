@@ -13,6 +13,15 @@ static NSMutableArray<SGDJNote *> *sSince;               // written down while t
 static NSUInteger sReads;                                // only the last one started counts
 static NSMutableArray<dispatch_block_t> *sReady;
 static NSString *sOutput;
+static SGDJSongbook *sSongs;
+static NSMutableDictionary<NSString *, NSNumber *> *sSaid;   // when Spotify said what a song is, for those in the file
+static NSMutableOrderedSet<NSString *> *sLacks;              // songs of the history that it did not say it of in time, the newest last
+static NSMutableArray<SGDJSong *> *sUnwritten;
+static NSUInteger sNew;                                      // songs that came to sLacks since some were asked for
+static NSMutableSet<NSString *> *sTried;                     // songs that it was asked for in this launch and gave half an answer
+static double sAskedAt;
+
+NSNotificationName const SGDJForgotAll = @"SGDJForgotAll";
 
 NSString *SGDJOutput(void) { return sOutput; }
 SGDJTaste *SGDJTasteNow(void) { return sTaste; }
@@ -57,17 +66,47 @@ static void readOutput(void) {
     dispatch_async(dispatch_get_main_queue(), ^{ sOutput = output; });
 }
 
+static void writeSongs(void) {
+    [sSongs add:sUnwritten];
+    sUnwritten = [NSMutableArray array];
+}
+
+static BOOL lacks(NSString *song, NSNumber *said, double at) { return [song hasPrefix:@"spotify:track:"] && (!said || at - said.doubleValue >= SGDJSongStands); }
+
 static void readHistory(void) {
+    writeSongs();
     SGDJTaste *before = sTaste;
     NSUInteger number = ++sReads;
     sSince = [NSMutableArray array];
     NSDictionary *own = SGDJOwn();
+    SGDJSongbook *book = sSongs;
+    __block NSMutableDictionary<NSString *, NSNumber *> *said = [NSMutableDictionary dictionary];
+    __block NSMutableOrderedSet<NSString *> *lacking = [NSMutableOrderedSet orderedSet];
     [sHistory read:^id(NSArray<SGDJNote *> *notes) {
-        SGLog(@"vitrine dj: learned from %lu lines", (unsigned long)notes.count);
+        NSDictionary<NSString *, SGDJSong *> *songs = book.songs;
+        for (NSString *song in songs) said[song] = @(songs[song].at);
+        // The file of songs holds fewer than a long history has. Those that fell out of it are not asked for again, or others would fall out for them.
+        NSMutableSet<NSString *> *newest = [NSMutableSet set];
+        for (SGDJNote *note in notes.reverseObjectEnumerator) if (newest.count < SGDJSongsMost && note.song) [newest addObject:note.song];
+        for (SGDJNote *note in notes) {
+            note.facts = songs[note.song];
+            if (![newest containsObject:note.song]) continue;
+            if (!lacks(note.song, said[note.song], note.at)) continue;
+            [lacking removeObject:note.song];
+            [lacking addObject:note.song];
+        }
+        SGLog(@"vitrine dj: learned from %lu lines, %lu songs", (unsigned long)notes.count, (unsigned long)songs.count);
         return made(own, notes);
     } then:^(SGDJTaste *taste) {
         if (number != sReads) return;           // another account since, or another song was taken back
-        if (sTaste == before) sTaste = taste;   // else all of it was forgotten meanwhile
+        if (sTaste == before) {                 // else all of it was forgotten meanwhile
+            sTaste = taste;
+            [said addEntriesFromDictionary:sSaid ?: @{}];
+            [lacking unionOrderedSet:sLacks ?: [NSOrderedSet orderedSet]];
+            for (NSString *song in lacking.array) if (!lacks(song, sSaid[song], NSDate.date.timeIntervalSince1970)) [lacking removeObject:song];
+            sSaid = said;
+            sLacks = lacking;
+        }
         sTaste.told = SGDJTold();               // the listener can have told it more meanwhile
         for (SGDJNote *note in sSince) [sTaste take:note];
         sSince = nil;
@@ -80,6 +119,13 @@ static void readHistory(void) {
 void SGDJLearningTurns(void) {
     NSString *account = SGDJAccount();
     if (!sBegun || account == sAccount || [account isEqualToString:sAccount]) return;
+    writeSongs();
+    sSongs = nil;
+    sSaid = nil;
+    sLacks = nil;
+    sNew = 0;
+    sAskedAt = 0;
+    sTried = nil;
     sAccount = [account copy];
     sHistory = nil;   // what it was still told to write is written
     sTaste = nil;
@@ -89,6 +135,7 @@ void SGDJLearningTurns(void) {
     adopt();
     NSString *folder = SGDJLearningFolder ?: [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Vitrine"];
     sHistory = [[SGDJNotebook alloc] initWithPath:[folder stringByAppendingPathComponent:[NSString stringWithFormat:@"DJ-%@.tsv", account]]];
+    sSongs = [[SGDJSongbook alloc] initWithPath:[folder stringByAppendingPathComponent:[NSString stringWithFormat:@"DJ-%@-songs.tsv", account]]];
     readHistory();
 }
 
@@ -109,10 +156,58 @@ BOOL SGDJLearnsNow(void) {
 }
 
 void SGDJLearn(SGDJNote *note) {
+    enum { kSongsAtOnce = 10 };
     if (!SGEnabled(SGKeyVitrineDJLearns) || !sHistory) return;
     [sHistory add:note];
+    if (lacks(note.song, sSaid[note.song], note.at)) {
+        if (!sSaid) sSaid = [NSMutableDictionary dictionary];
+        if (!sLacks) sLacks = [NSMutableOrderedSet orderedSet];
+        [sLacks removeObject:note.song];
+        if (note.facts.wordList.length) {   // else a part of the answer was missing, or it has none, which the next one says
+            sSaid[note.song] = @(note.facts.at);
+            [sUnwritten addObject:note.facts];
+            // Those that are lost when Spotify is closed are asked for again.
+            if (sUnwritten.count >= kSongsAtOnce) writeSongs();
+        } else {
+            [sLacks addObject:note.song];
+            sNew++;
+        }
+    }
     if (sSince) [sSince addObject:note];
     else [sTaste take:note];
+}
+
+NSArray<NSString *> *SGDJSongsToAsk(BOOL set) {
+    double now = NSDate.date.timeIntervalSince1970;
+    if (!sLacks.count || sSince || !SGDJLearnsNow() || (sNew < SGDJSongsWait && !(set && fabs(now - sAskedAt) > 3600))) return nil;
+    sNew = 0;
+    sAskedAt = now;
+    NSMutableOrderedSet<NSString *> *left = [sLacks.reversedOrderedSet mutableCopy];
+    [left minusSet:sTried ?: NSSet.set];
+    if (!left.count) return nil;
+    NSArray<NSString *> *newest = left.array;
+    return [newest subarrayWithRange:NSMakeRange(0, MIN(newest.count, (NSUInteger)SGDJSongsAtOnce))];
+}
+
+void SGDJKeepSongs(NSArray<NSString *> *asked, NSDictionary<NSString *, SGDJSong *> *songs) {
+    if (!SGEnabled(SGKeyVitrineDJLearns)) return;
+    if (!songs) {
+        [sTried = sTried ?: [NSMutableSet set] addObjectsFromArray:asked];
+        return;
+    }
+    for (NSString *one in asked) {
+        if (![sLacks containsObject:one]) continue;   // all was forgotten meanwhile
+        SGDJSong *song = songs[one];
+        if (!song) {   // Spotify knows nothing of it, and is not asked each time
+            song = [SGDJSong new];
+            song.song = one;
+            song.at = NSDate.date.timeIntervalSince1970;
+        }
+        [sUnwritten addObject:song];
+        sSaid[one] = @(song.at);
+        [sLacks removeObject:one];
+    }
+    writeSongs();
 }
 
 void SGDJTell(NSString *subject, NSString *name, SGDJWord word) {
@@ -145,10 +240,25 @@ void SGDJTakeBack(NSString *song, void (^done)(void)) {
 void SGDJForgetAll(void) {
     if (!sAccount) return;
     [sHistory erase];
+    [sSongs erase];
+    [sUnwritten removeAllObjects];
+    [sSaid removeAllObjects];
+    [sLacks removeAllObjects];
+    sNew = 0;
     sTaste = [[SGDJTaste alloc] initWithTold:nil forgot:nil];
     if (sSince) sSince = [NSMutableArray array];
     SGDJKeepOwn(@{@"told": NSNull.null, @"forgot": NSNull.null, @"taste": NSNull.null, @"taps": NSNull.null, @"holiday": NSNull.null});
-    SGDJKeep(@{@"request": NSNull.null});
+    NSMutableArray<NSDictionary *> *sets = [NSMutableArray array];
+    for (NSDictionary *set in SGDJKept()[@"sets"]) {
+        NSMutableDictionary *one = [set mutableCopy];
+        if ([one[@"account"] isEqual:sAccount]) one[@"odds"] = nil;
+        [sets addObject:one];
+    }
+    SGDJKeep(@{@"request": NSNull.null, @"sets": sets});
+    [NSNotificationCenter.defaultCenter postNotificationName:SGDJForgotAll object:nil];
 }
 
-void SGDJLearningFlush(void) { [SGDJNotebook flush]; }
+void SGDJLearningFlush(void) {
+    writeSongs();
+    [SGDJNotebook flush];
+}

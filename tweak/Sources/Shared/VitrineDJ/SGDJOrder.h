@@ -10,6 +10,7 @@ enum { SGDJMetadataWords = 6, SGDJMetadataTempo = 222 };   // of ExtensionKind (
 @property (nonatomic) double tempo;   // beats in a minute, 0 when it is not known. Half and double are often taken for each other
 @property (nonatomic) NSInteger key;  // on the wheel of fifths, 0 to 11 with a minor key at its relative major, -1 when it is not known
 @property (nonatomic) double lively;  // from -1, all of its words are calm ones, to 1. 0 also when none says anything
+@property (nonatomic, copy) NSDictionary<NSString *, NSNumber *> *words;   // SGDJWordsIn's. Setting them sets `lively`
 // What the DJ learns of it, four at most, each with SGDJTraitPrefix: a genre ("sound:Hip-Hop"), "calm" or "energetic", a feeling ("happy", "sad", "dark" or
 // "romantic"), and "slow", "medium" or "fast". Only what is told clearly.
 @property (nonatomic, readonly) NSArray<NSString *> *traits;

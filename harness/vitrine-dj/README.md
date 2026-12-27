@@ -22,7 +22,10 @@ The program in this directory checks, on the Mac and without Spotify:
 - whether the DJ says its sentence over the first bars of a song or before the song starts, and that the music, which is turned down or silent under the voice, always gets its sound back (`SGDJTalk.m`, checked by `talk.m`; see below)
 - the reason shown for a set, that no line comes twice within 10 sets, "More like this" and "Less like this", and when "Not me tonight" ends, also after a relaunch and in another time zone (`SGDJMemory.m`, checked by `memory.m`)
 - what the DJ writes down and learns: that a file cut short or too long is read, what a skip says by its time, that the skips of a search lower nothing, that few songs decide little, that what the listener says goes first,
-  that a refused song says more than a skip and less than leaving its artist out, is not picked again, still plays when asked for by name, and leaves nothing behind when it is taken back; and that two accounts on one phone share nothing of it (`SGDJNotebook.m`, `SGDJTaste.m`, `SGDJLearning.m`, checked by `learn.m`); and which of Spotify's calls are a like, a hidden song or a playlist's change (`SGDJMessages.m`)
+  that songs which nobody touched count once the listener is seen to be there, and none of an empty room of some hours, that the end of a song says nothing when it could not be skipped,
+  that the listener's own songs do not push out the DJ's, what a set was chosen from, that a history of an older version is learned from in the same way (`SGDJDraw.m` too),
+  that a refused song says more than a skip and less than leaving its artist out, is not picked again, still plays when asked for by name, and leaves nothing behind when it is taken back; that two accounts on one phone share nothing;
+  that a line keeps how a song was left, that Spotify is asked about many songs at once and seldom, and that the chance written down for a pick is the share of 40,000 draws of it (`SGDJNotebook.m`, `SGDJTaste.m`, `SGDJLearning.m`, checked by `learn.m`); and which of Spotify's calls are a like, a hidden song or a playlist's change (`SGDJMessages.m`)
 - that the loudness given to Spotify's DJ circle is that of the voice at the moment it is heard, and 0 between words (`VoiceLevels.m`, checked by `talk.m`)
 - when the player shows the DJ in place of a song that is silent under its words (`SGDJShow.m`, checked by `talk.m`)
 - that three quick skips start a search, what ends it, and that a set can take the place of the songs to come without losing the listener's own (`talk.m`, `queue.m`)
@@ -151,3 +154,7 @@ makes for one listener. An entry, shortened:
 
 To add a request, copy an entry whose `want` starts with the word you need and change it. Write a few results by hand: the one that should be picked, and some that should not. The program reads
 the file when it runs, so it need not be built again.
+
+`replay.m` judges what the DJ learns by on a history: `./build/vitrine-dj replay DJ-<account>.tsv DJ-<account>-songs.tsv`. Each song is guessed before it is learned from. It prints the log loss, and of the songs that got a chance of about 70 % how many played to their end, for one average, for the DJ's own model, and for the
+guesses that were saved when the songs were picked. Then it adds one feature at a time to the model. Under about 1,000 of the DJ's songs the answer is mostly chance, and what is said of single artists needs about 2,000. There is no real history yet. Until there is, `listeners <how many> <songs>` makes up listeners who do and who do not care about a feature,
+`own` those who also play songs without the DJ, `rooms` those who leave the DJ playing to an empty room for hours, and `listener <folder> <feature> <songs>` writes the history of one, to try `replay` on. Made-up listeners say what a feature could do for somebody who cares about it, not how many people do.

@@ -105,9 +105,7 @@ static double said(NSDictionary<NSString *, NSNumber *> *words, NSArray<NSString
     return sum;
 }
 
-@implementation SGDJSound {
-    NSDictionary<NSString *, NSNumber *> *_words;
-}
+@implementation SGDJSound
 - (instancetype)init {
     if ((self = [super init])) _key = -1;
     return self;
@@ -123,7 +121,11 @@ static double said(NSDictionary<NSString *, NSNumber *> *words, NSArray<NSString
         _key = place >= 1 && place <= 12 ? place - 1 : -1;
         return;
     }
-    _words = SGDJWordsIn(message);
+    if (kind == SGDJMetadataWords) self.words = SGDJWordsIn(message);
+}
+
+- (void)setWords:(NSDictionary<NSString *, NSNumber *> *)words {
+    _words = [words copy];
     double up = said(_words, @[@"energetic", @"upbeat", @"pump up", @"fast", @"party", @"hype", @"dance", @"club", @"intense", @"aggressive"]),
            down = said(_words, @[@"calm", @"chill", @"soft", @"slow", @"quiet", @"mellow", @"peaceful", @"soothing", @"relaxing", @"tranquil", @"gentle", @"sleep"]);
     _lively = up + down > 0 ? (up - down) / (up + down) : 0;

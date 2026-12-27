@@ -732,6 +732,12 @@ static void checkLeads(void) {
     CHECK([led() isEqualToString:@"0"] && heardAt(@"voice", from, NULL) < 0.1, "the first start since the launch: a greeting, at once");
     CHECK([heard(from) isEqualToString:@"voice s1a"] && near(spokenSince(from), 6), "the introduction follows it, with the first song silent under both (%s, %.1f s of 6)", heard(from).UTF8String, spokenSince(from));
     CHECK(silent(from) < 0.6 && heardAt(@"s1a", from, &place) > 0 && place < 0.1, "at most %.1f s of silence, and the song starts at its start", silent(from));
+    BOOL spoke = sShow.spoke;
+    skip();
+    BOOL next = sShow.spoke;
+    fresh(); sSpeech = 0; sWhy = @"no voice"; [sShow start:NO]; live(12);
+    CHECK(spoke && !next && !sShow.spoke, "the history says of the first song that the DJ spoke, not of the next one, nor when the voice is off");
+    leads(); [sShow start:NO]; live(12);
     live(5); from = sNow; sLed = [NSMutableArray array];
     [sShow start:NO]; live(8);
     CHECK([led() isEqualToString:@"1"] && heardAt(@"voice", from, NULL) < 0.1 && near(spokenSince(from), 4.5) && [heard(from) isEqualToString:@"voice s2a"], "the DJ button: that something else comes, at once, then the introduction (%s, %.1f s of 4.5)", heard(from).UTF8String, spokenSince(from));

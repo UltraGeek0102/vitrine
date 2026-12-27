@@ -583,6 +583,7 @@ NSData *SGDJResampled(NSData *samples, double from, double to) {
     }
     position = [self heard:position];
     if (changed) _jump = _leftOut = 0;
+    if (changed) _spoke = NO;
     if (before.mine && before.plays) _played = _studio.clock;
     if (before.mine && changed) {
         if (position >= kHeard) _restarts = 0;
@@ -697,6 +698,7 @@ NSData *SGDJResampled(NSData *samples, double from, double to) {
     _hush = NO;
     _over = over;
     _leadAt = _studio.clock;
+    _spoke = YES;
     [_studio say:clip alone:!over];
     return YES;
 }
@@ -777,6 +779,7 @@ NSData *SGDJResampled(NSData *samples, double from, double to) {
             _talk = [[SGDJTalk alloc] initWithSong:_now.song length:lead.length alone:YES position:_now.position now:_studio.clock];
             _talk.waits = YES;
             if (_jump) _talk.back = _jump;
+            _spoke = YES;
             return;
         }
         [_studio say:nil alone:NO];
@@ -807,6 +810,7 @@ NSData *SGDJResampled(NSData *samples, double from, double to) {
     if (back >= 0) _talk.back = back;
     if (_jump) _talk.back = _jump;
     [_studio say:clip alone:alone];
+    _spoke = YES;
     _due = nil;
 }
 

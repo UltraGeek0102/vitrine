@@ -105,7 +105,7 @@ static SGModRow *menuRow(NSString *title, NSString *subtitle, NSString *value, U
 
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithArray:@[
         SGNotedSection(nil, @[SGSwitchRow(@"Learn from what I play", nil, SGKeyVitrineDJLearns)],
-                       @"The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. This stays on this iPhone. When this is off, the DJ still uses what it learned before."),
+                       @"The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. It also keeps a list of all songs you play, with when and how each one ended. This stays on this iPhone. When this is off, the DJ still uses what it learned before."),
     ]];
     if (taste) [sections addObject:SGNotedSection(@"What you told the DJ", told, @"Your choices go before what the DJ learns. An artist you leave out plays only when you ask for that artist.")];
     if (likes.count) [sections addObject:SGSection(@"You seem to like", likes)];

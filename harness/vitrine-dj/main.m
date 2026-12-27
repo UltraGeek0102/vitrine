@@ -7,6 +7,7 @@
 #import "talk.h"
 #import "memory.h"
 #import "learn.h"
+#import "replay.h"
 #import "Shared/ListeningStats/SGPlayLog.h"
 #import "Shared/VitrineDJ/SGDJMessages.h"
 #import "Shared/VitrineDJ/SGDJRequest.h"
@@ -202,6 +203,14 @@ int main(int argc, const char **argv) {
                 SGDJRequest *r = SGDJRead(line);
                 printf("%s\t%s\t%s\t%s\t%s%s%s%s\n", line.UTF8String, (r.words ?: r.title).UTF8String ?: "", r.words ? SGDJMixWords(r.words).UTF8String : "", r.without.UTF8String ?: "", r.like ? "like " : "", r.artist ? "artist " : "", r.change ? "change " : "", r.kind ? [NSString stringWithFormat:@"kind%@", r.kind].UTF8String : "");
             }
+            return 0;
+        }
+        if (argc > 3 && !strcmp(argv[1], "replay")) return DJReplay(@(argv[2]), @(argv[3]));
+        if (argc > 3 && !strcmp(argv[1], "listeners")) return DJListeners(atoi(argv[2]), atoi(argv[3]), argc > 4 ? [@(argv[4]) componentsSeparatedByString:@","] : nil, argc > 5 ? atof(argv[5]) : 0);
+        if (argc > 3 && !strcmp(argv[1], "own")) return DJOwnPlays(atoi(argv[2]), atoi(argv[3]));
+        if (argc > 3 && !strcmp(argv[1], "rooms")) return DJRooms(atoi(argv[2]), atoi(argv[3]));
+        if (argc > 4 && !strcmp(argv[1], "listener")) {   // a history of one who cares about a feature, to try "replay" on
+            DJWriteListener(@(argv[2]), @(argv[3]), atoi(argv[4]));
             return 0;
         }
         if (argc > 2 && !strcmp(argv[1], "heard")) {   // what is made of recorded answers

@@ -2425,7 +2425,7 @@ const char *const SGLanguage_ru[] = {
     "Let the DJ pick it again", "Разрешить DJ снова его выбирать",
     "Forget this", "Забыть это",
     "Learn from what I play", "Учиться на том, что я слушаю",
-    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ учится на треках, которые вы дослушиваете, пропускаете, отмечаете как понравившиеся, скрываете или добавляете в плейлист. Он запоминает исполнителей, жанры, настроение и темп. Эти данные остаются на этом iPhone. Когда функция выключена, DJ по-прежнему использует то, что узнал раньше.",
+    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. It also keeps a list of all songs you play, with when and how each one ended. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ учится на треках, которые вы дослушиваете, пропускаете, отмечаете как понравившиеся, скрываете или добавляете в плейлист. Он запоминает исполнителей, жанры, настроение и темп. Он также ведёт список всех треков, которые вы включаете: когда и как закончился каждый. Эти данные остаются на этом iPhone. Когда функция выключена, DJ по-прежнему использует то, что узнал раньше.",
     "What you told the DJ", "Что вы сказали DJ",
     "Your choices go before what the DJ learns. An artist you leave out plays only when you ask for that artist.", "Ваш выбор важнее того, что узнаёт DJ. Исключённый исполнитель звучит, только когда вы просите его включить.",
     "Add an artist", "Добавить исполнителя",

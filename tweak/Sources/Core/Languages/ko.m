@@ -2424,7 +2424,7 @@ const char *const SGLanguage_ko[] = {
     "Let the DJ pick it again", "DJ가 다시 고를 수 있게 하기",
     "Forget this", "이 항목 잊기",
     "Learn from what I play", "내가 듣는 곡에서 학습",
-    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ는 끝까지 들은 곡, 건너뛴 곡, 좋아요를 누른 곡, 숨긴 곡, 플레이리스트에 추가한 곡에서 학습합니다. 아티스트, 장르, 분위기, 템포를 학습합니다. 이 정보는 이 iPhone에만 남습니다. 꺼도 DJ는 이전에 학습한 내용을 계속 사용합니다.",
+    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. It also keeps a list of all songs you play, with when and how each one ended. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ는 끝까지 들은 곡, 건너뛴 곡, 좋아요를 누른 곡, 숨긴 곡, 플레이리스트에 추가한 곡에서 학습합니다. 아티스트, 장르, 분위기, 템포를 학습합니다. 재생한 모든 곡이 언제 어떻게 끝났는지도 기록합니다. 이 정보는 이 iPhone에만 남습니다. 꺼도 DJ는 이전에 학습한 내용을 계속 사용합니다.",
     "What you told the DJ", "DJ에게 알려준 내용",
     "Your choices go before what the DJ learns. An artist you leave out plays only when you ask for that artist.", "직접 선택한 내용이 DJ가 학습한 내용보다 우선합니다. 제외한 아티스트는 그 아티스트를 요청할 때만 재생됩니다.",
     "Add an artist", "아티스트 추가",

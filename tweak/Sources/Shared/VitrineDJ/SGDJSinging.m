@@ -36,3 +36,14 @@ double SGDJLateSinging(NSArray<SGPBField *> *voice) {
     }
     return at / second;
 }
+
+NSInteger SGDJSung(NSArray<SGPBField *> *voice) {
+    NSData *values = SGPBFirst(voice, kVoice).payload;
+    const uint8_t *heard = values.bytes;
+    NSUInteger sung = 0;
+    for (NSUInteger i = 0; i < values.length; i++) {
+        if (heard[i] > 100) return -1;
+        sung += heard[i] >= kSings;
+    }
+    return values.length ? (NSInteger)(100 * sung / values.length) : -1;
+}

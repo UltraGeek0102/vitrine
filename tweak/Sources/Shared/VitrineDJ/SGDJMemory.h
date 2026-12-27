@@ -36,6 +36,11 @@ enum { SGDJKeptSets = 10 };
 NSArray<NSDictionary *> *SGDJKeptOf(NSArray<SGDJSet *> *sets);
 NSArray<SGDJSet *> *SGDJSetsIn(NSArray<NSDictionary *> *kept);
 
+#pragma mark - Where a song played from
+
+// The kind of list at a context's address, as the history says it (SGDJNotebook.h): never the address itself, which can hold a name.
+NSString *SGDJListOf(NSString *context);
+
 #pragma mark - A request
 
 enum { SGDJRequestHolds = 6 * 60 * 60 };   // seconds after its last set began

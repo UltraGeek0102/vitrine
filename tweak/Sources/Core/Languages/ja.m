@@ -2424,7 +2424,7 @@ const char *const SGLanguage_ja[] = {
     "Let the DJ pick it again", "DJがまた選べるようにする",
     "Forget this", "これを忘れる",
     "Learn from what I play", "再生した曲から学ぶ",
-    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJは、最後まで聴いた曲、スキップした曲、お気に入りに追加した曲、非表示にした曲、プレイリストに追加した曲から学びます。学ぶのは、アーティスト、ジャンル、ムード、テンポです。情報はこのiPhoneに残ります。オフにしても、DJはそれまでに学んだことを使います。",
+    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. It also keeps a list of all songs you play, with when and how each one ended. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJは、最後まで聴いた曲、スキップした曲、お気に入りに追加した曲、非表示にした曲、プレイリストに追加した曲から学びます。学ぶのは、アーティスト、ジャンル、ムード、テンポです。再生したすべての曲について、いつ、どのように終わったかも記録します。情報はこのiPhoneに残ります。オフにしても、DJはそれまでに学んだことを使います。",
     "What you told the DJ", "DJに伝えたこと",
     "Your choices go before what the DJ learns. An artist you leave out plays only when you ask for that artist.", "あなたの選択は、DJが学んだことより優先されます。除外したアーティストは、そのアーティストをリクエストしたときだけ再生されます。",
     "Add an artist", "アーティストを追加",

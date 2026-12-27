@@ -2403,7 +2403,7 @@ const char *const SGLanguage_pl[] = {
     "Let the DJ pick it again", "Pozwól DJ-owi znów go wybierać",
     "Forget this", "Zapomnij to",
     "Learn from what I play", "Ucz się z tego, czego słucham",
-    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ uczy się z utworów, które odsłuchujesz do końca, pomijasz, lubisz, ukrywasz lub dodajesz do playlisty. Zapamiętuje wykonawców, gatunki, nastroje i tempo. Te dane zostają na tym iPhonie. Gdy ta opcja jest wyłączona, DJ nadal korzysta z tego, czego nauczył się wcześniej.",
+    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. It also keeps a list of all songs you play, with when and how each one ended. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "DJ uczy się z utworów, które odsłuchujesz do końca, pomijasz, lubisz, ukrywasz lub dodajesz do playlisty. Zapamiętuje wykonawców, gatunki, nastroje i tempo. Prowadzi też listę wszystkich odtwarzanych utworów z informacją, kiedy i jak każdy się skończył. Te dane zostają na tym iPhonie. Gdy ta opcja jest wyłączona, DJ nadal korzysta z tego, czego nauczył się wcześniej.",
     "What you told the DJ", "Co wie DJ od Ciebie",
     "Your choices go before what the DJ learns. An artist you leave out plays only when you ask for that artist.", "Twoje wybory są ważniejsze niż to, czego uczy się DJ. Wykluczony wykonawca pojawia się tylko wtedy, gdy o niego poprosisz.",
     "Add an artist", "Dodaj wykonawcę",

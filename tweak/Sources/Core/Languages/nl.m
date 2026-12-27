@@ -2424,7 +2424,7 @@ const char *const SGLanguage_nl[] = {
     "Let the DJ pick it again", "De DJ het weer laten kiezen",
     "Forget this", "Dit vergeten",
     "Learn from what I play", "Leren van wat ik speel",
-    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "De DJ leert van de nummers die je helemaal beluistert, overslaat, liket, verbergt of aan een afspeellijst toevoegt. De DJ leert de artiesten, genres, sferen en tempo’s. Dit blijft op deze iPhone. Als dit uit staat, gebruikt de DJ nog wat hij eerder heeft geleerd.",
+    "The DJ learns from the songs you finish, skip, like, hide or add to a playlist. It learns their artists, genres, moods and tempos. It also keeps a list of all songs you play, with when and how each one ended. This stays on this iPhone. When this is off, the DJ still uses what it learned before.", "De DJ leert van de nummers die je helemaal beluistert, overslaat, liket, verbergt of aan een afspeellijst toevoegt. De DJ leert de artiesten, genres, sferen en tempo’s. Hij houdt ook een lijst bij van alle nummers die je afspeelt, met wanneer en hoe elk nummer eindigde. Dit blijft op deze iPhone. Als dit uit staat, gebruikt de DJ nog wat hij eerder heeft geleerd.",
     "What you told the DJ", "Wat je de DJ hebt verteld",
     "Your choices go before what the DJ learns. An artist you leave out plays only when you ask for that artist.", "Je keuzes gaan voor op wat de DJ leert. Een artiest die je weglaat, hoor je alleen als je om die artiest vraagt.",
     "Add an artist", "Artiest toevoegen",
