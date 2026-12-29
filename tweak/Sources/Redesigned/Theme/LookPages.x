@@ -148,9 +148,12 @@ static SGRTextPlace placeOf(UILabel *label) {
 // The accent, which names the playing row, dark enough to read on a light page.
 static UIColor *darkAccent(void) {
     static UIColor *dark;
-    if (dark) return dark;
+    static NSInteger madeFor;
+    NSInteger accent = SGRAccentRGB();
+    if (dark && madeFor == accent) return dark;
+    madeFor = accent;
     CGFloat r = 0, g = 0, b = 0;
-    [SGColorRGB(SGRAccentRGB()) getRed:&r green:&g blue:&b alpha:NULL];
+    [SGColorRGB(accent) getRed:&r green:&g blue:&b alpha:NULL];
     while (0.2126 * pow(r, 2.2) + 0.7152 * pow(g, 2.2) + 0.0722 * pow(b, 2.2) > 0.035) r *= 0.95, g *= 0.95, b *= 0.95;
     return dark = [UIColor colorWithRed:r green:g blue:b alpha:1];
 }

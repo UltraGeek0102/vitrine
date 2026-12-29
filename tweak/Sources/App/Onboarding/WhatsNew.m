@@ -161,5 +161,7 @@ void SGShowWhatsNew(void) {
     SGWhatsNewController *sheet = [SGWhatsNewController new];
     sg_sheet = sheet;
     SGPresentDark(sheet);
-    [top presentViewController:sheet animated:YES completion:nil];
+    [top presentViewController:sheet animated:YES completion:^{
+        [NSUserDefaults.standardUserDefaults setObject:@(SG_VERSION) forKey:SGKeyWhatsNewSeen];
+    }];
 }

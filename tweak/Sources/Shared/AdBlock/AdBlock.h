@@ -54,8 +54,8 @@ NSData *SGStripFeed(NSURL *url, NSData *body, BOOL ads);
 // hides this one, a serialized spotify.casita.v1.resolved.Section.
 BOOL SGHomeHidesFeedSections(NSURL *url);
 BOOL SGHomeHidesFeedSection(NSData *section);
-// Drops the feeds Spotify saved when they hold previews to hide, or lack ones to show: at launch, before Spotify reads
-// them, in either look.
+// Drops the feeds Spotify saved when they hold previews or ads to hide, or lack previews to show: at launch, before
+// Spotify reads them, in either look.
 void SGHomeCheckSavedFeeds(void);
 // Whether each look hides the previews, by its own switch; NO while the other look runs (Native/Home/HomePreviews.m,
 // Redesigned/Home/HomePreviews.m).

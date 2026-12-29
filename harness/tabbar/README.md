@@ -82,7 +82,8 @@ view (a plain `UIView` here), which the hook on `TouchPassthroughView` handed it
 screen's width when the card is narrowed into the row; the bar stayed minimized. After it, `_UITabButton`,
 and the bar expanded.
 
-`turns` flings the list for real: down from its top to minimize, back up and down again half way through
+`nosong` flings the list down with no song in the player (the bar stays), then with one (it minimizes), and starts
+another song, with none in the player for a moment between them (it stays minimized). `turns` flings the list for real: down from its top to minimize, back up and down again half way through
 that, back up with a finger stopping the list, and four turns 0.15 s apart. `nested` minimizes the bar from
 inside a property animator left paused a third of the way (as a header that follows the scroll keeps one)
 and expands it inside a 3 s animation block. Each check says whether the bar and the card agree (the

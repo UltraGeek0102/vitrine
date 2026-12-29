@@ -17,6 +17,8 @@ static const uint32_t kPreview = 4, kMusicPreview = 6;
 // Whether the feeds Spotify has saved came with the previews taken out, in either look: they share the saved feeds.
 #define SGKeyHomeSavedWithout @"spotifyglass.home.savedWithoutPreviews"
 #define SGKeyHomeSavedWithoutWas @"spotifyglass.redesign.home.savedWithoutPreviews"
+// Whether they came with the ads taken out. Spotify saves a feed as it arrives after AdNetwork.x.
+#define SGKeyHomeSavedWithoutAds @"spotifyglass.home.savedWithoutAds"
 
 static BOOL hidesPreviews(void) {
     return SGHomeHidesPreviews() || SGRHomeHidesPreviews();
@@ -30,12 +32,14 @@ BOOL SGHomeHidesFeedSections(NSURL *url) {
 
 void SGHomeCheckSavedFeeds(void) {
     SGMigrateKey(SGKeyHomeSavedWithoutWas, SGKeyHomeSavedWithout);
-    BOOL without = hidesPreviews();
-    if (SGHidden(SGKeyHomeSavedWithout) == without) return;
+    BOOL without = hidesPreviews(), withoutAds = SGHidden(SGKeyHideAds), hadAds = !SGHidden(SGKeyHomeSavedWithoutAds);
+    SGSetEnabled(SGKeyHomeSavedWithoutAds, withoutAds);
+    // Feeds without ads may stay as Hide ads goes off.
+    if (SGHidden(SGKeyHomeSavedWithout) == without && !(withoutAds && hadAds)) return;
     NSURL *caches = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
     BOOL gone = [NSFileManager.defaultManager removeItemAtURL:[caches URLByAppendingPathComponent:@"home-response-cache"] error:NULL];
     SGSetEnabled(SGKeyHomeSavedWithout, without);
-    SGLog(@"home: previews %@ now, saved feeds %@", without ? @"hidden" : @"kept", gone ? @"dropped" : @"not there");
+    SGLog(@"home: previews %@ and ads %@ now, saved feeds %@", without ? @"hidden" : @"kept", withoutAds ? @"hidden" : @"kept", gone ? @"dropped" : @"not there");
 }
 
 BOOL SGHomeHidesFeedSection(NSData *section) {

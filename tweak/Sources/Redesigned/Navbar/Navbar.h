@@ -79,7 +79,8 @@ CGRect SGRUIKitMinimizedRow(UIView *host);   // SGRTabBarMinimizedRow's answer f
 void SGRUIKitTabBarLaidOut(void);            // the container was laid out
 @class UITabBarController;   // harness/stock-tabs has no UIKit
 void SGRUIKitTabBarLoaded(UITabBarController *container);
-void SGRUIKitTabBarMinimizeChanged(void);   // Minimize on scroll was switched
+void SGRUIKitTabBarMinimizeChanged(void);   // Minimize on scroll was switched, or the first song came
+BOOL SGRPlayerHadSong(void);   // since launch: until then neither bar minimizes (TabBarMinimize.x)
 void SGRRefreshSystemTabBar(void);
 UIImage *SGRSystemTabGlyph(NSString *ident, BOOL active);
 // The Apple-style icon of one of Spotify's tabs, nil while those are off (TabBar.x).

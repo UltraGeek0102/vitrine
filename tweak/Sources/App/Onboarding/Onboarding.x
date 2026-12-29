@@ -16,10 +16,11 @@ static BOOL newVersion(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            BOOL fresh = newVersion();
-            [NSUserDefaults.standardUserDefaults setObject:@(SG_VERSION) forKey:SGKeyWhatsNewSeen];
-            if (!SGFlag(SGKeyOnboardingSeen, NO)) SGShowOnboarding();
-            else if (fresh) SGShowWhatsNew();
+            BOOL tour = !SGFlag(SGKeyOnboardingSeen, NO);
+            // With something new to show, the sheet stores the version once it is up.
+            if (tour || !SGWhatsNewChanges().count) [NSUserDefaults.standardUserDefaults setObject:@(SG_VERSION) forKey:SGKeyWhatsNewSeen];
+            if (tour) SGShowOnboarding();
+            else if (newVersion()) SGShowWhatsNew();
         });
     });
 }

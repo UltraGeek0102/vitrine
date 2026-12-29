@@ -128,8 +128,13 @@ CGRect SGRUIKitMinimizedRow(UIView *host) {
     return CGRectMake(CGRectGetMinX(window) + sg_placeEdge, CGRectGetMinY(place), CGRectGetWidth(window) - 2 * sg_placeEdge, CGRectGetHeight(place));
 }
 
+// As TabBarMinimize.x has it for the mod's own bar: until there has been a song the bar stays as it is.
 void SGRUIKitTabBarMinimizeChanged(void) {
-    if (@available(iOS 26.0, *)) sg_uikitContainer.tabBarMinimizeBehavior = SGEnabled(SGRKeyNavbarMinimize) ? UITabBarMinimizeBehaviorOnScrollDown : UITabBarMinimizeBehaviorNever;
+    if (@available(iOS 26.0, *)) {
+        BOOL minimizes = SGEnabled(SGRKeyNavbarMinimize) && SGRPlayerHadSong();
+        UITabBarMinimizeBehavior behavior = minimizes ? UITabBarMinimizeBehaviorOnScrollDown : UITabBarMinimizeBehaviorNever;
+        if (sg_uikitContainer.tabBarMinimizeBehavior != behavior) sg_uikitContainer.tabBarMinimizeBehavior = behavior;
+    }
 }
 
 void SGRUIKitTabBarLoaded(UITabBarController *container) {

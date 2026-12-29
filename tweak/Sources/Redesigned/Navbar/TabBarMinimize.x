@@ -6,6 +6,9 @@
 // and the full screen player opening or closing, which takes Spotify's pictures of the bars to move with it
 // and would have moved the card from the tab bar's row back up to its place above the bar (unless SGRTabBarKeepsMinimized).
 //
+// Until the player has had a song the bar stays as it is: the row it goes into would be its circle and an empty place.
+// From then on a player with no song changes nothing, as it has none for a moment between two songs.
+//
 // On a phone on its side (Kit/SGRSideways.h) the bar and the card on two rows would take a third of the screen, so there it is
 // minimized as the app turns (TabBar.x), whatever the setting, and only a tap on its circle brings it back until
 // the next scroll down.
@@ -18,9 +21,11 @@
 #import "Navbar.h"
 #import "MinimizeStep.h"
 #import "Shared/Player/PlayerEvents.h"
+#import "Shared/Player/PlayerState.h"
 
 static Class sg_containerClass;
 static __weak UIScrollView *sg_page;
+static BOOL sg_hadSong;   // since launch
 static __weak UIScrollView *sg_other;
 static SGRMinimizeTrack sg_track;
 static BOOL sg_waitForTouch;
@@ -85,7 +90,7 @@ static void scrolled(UIScrollView *scrollView, CGFloat before) {
     UIEdgeInsets inset = scrollView.adjustedContentInset;
     CGFloat top = -inset.top, bottom = scrollView.contentSize.height + inset.bottom - scrollView.bounds.size.height;
     BOOL sideways = SGRSideways(scrollView.window);
-    BOOL allowMinimize = (SGEnabled(SGRKeyNavbarMinimize) || sideways) && !sg_waitForTouch;
+    BOOL allowMinimize = ((SGEnabled(SGRKeyNavbarMinimize) && sg_hadSong) || sideways) && !sg_waitForTouch;
     BOOL expandsOnUp = !SGRLegacyTabBarOn() || SGHidden(SGRKeyNavbarExpandOnScrollUp);
     BOOL squishOn = allowMinimize && squishSwitch;
     CGFloat progress = (squishOn && scrollView.isTracking) ? SGRMinimizeProgress(&sg_track, offset, top, bottom) : 0;
@@ -159,6 +164,21 @@ static void attachPanWatcher(UIScrollView *scrollView) {
     objc_setAssociatedObject(pan, &kPanWatcherKey, watcher, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+BOOL SGRPlayerHadSong(void) {
+    return sg_hadSong;
+}
+
+@interface SGRMinimizeSongWatcher : NSObject <SGPlayerStateObserver>
+@end
+
+@implementation SGRMinimizeSongWatcher
+- (void)playerStateDidChange:(SPTPlayerState *)state {
+    if (sg_hadSong || !state.track) return;
+    sg_hadSong = YES;
+    SGRUIKitTabBarMinimizeChanged();
+}
+@end
+
 %hook UIScrollView
 - (void)setContentOffset:(CGPoint)offset {
     CGFloat before = self.contentOffset.y;
@@ -193,6 +213,8 @@ static void attachPanWatcher(UIScrollView *scrollView) {
     sg_containerClass = NSClassFromString(@"_TtC23NavigationUI_TabBarImpl19TabBarContainerImpl");
     if (!sg_containerClass) return;
     %init;
+    static SGRMinimizeSongWatcher *watcher;   // the observers are held weakly
+    SGAddPlayerStateObserver(watcher = [SGRMinimizeSongWatcher new]);
     [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerTransitionNotification object:nil queue:nil
                                                 usingBlock:^(NSNotification *note) {
         // The capsule bar (iOS < 26) stays as it is: Spotify's pictures of the bars are of the minimized row, and

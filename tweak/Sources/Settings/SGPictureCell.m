@@ -323,12 +323,14 @@ static CGFloat noteRoom(SGModRow *row, CGFloat width) {
     UIImage *drawn = row.drawn[key];
     if (!drawn && !row.slowPicture) row.drawn[key] = drawn = row.picture(index, size);
     card.picture.image = drawn;
-    if (drawn || [card.drawing isEqualToString:key]) return;
+    BOOL asked = [card.drawing isEqualToString:key];
     card.drawing = key;
+    if (drawn || asked) return;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         UIImage *image = row.picture(index, size);
         dispatch_async(dispatch_get_main_queue(), ^{
             row.drawn[key] = image;
+            if (![card.drawing isEqualToString:key]) return;   // the card has gone on to another size or state
             [UIView transitionWithView:card.picture duration:0.2 options:UIViewAnimationOptionTransitionCrossDissolve
                             animations:^{ card.picture.image = image; } completion:nil];
         });

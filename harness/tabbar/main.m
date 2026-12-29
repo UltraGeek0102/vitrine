@@ -780,6 +780,7 @@ static NSString *const kWatched[4] = {@"platter", @"glyph", @"split platter", @"
 #pragma mark - long lines in the bar
 
 extern void SGHarnessSetPaused(BOOL paused);
+extern void SGHarnessNoSong(void);
 extern void SGHarnessSetCovered(BOOL covered);
 extern void SGHarnessSetSong(NSString *uri);
 
@@ -901,6 +902,7 @@ static void after(double seconds, dispatch_block_t block) {
     // Every check at rest should be IN STEP with no animations left.
     if ([mode isEqualToString:@"turns"]) {
         UITableView *list = (UITableView *)chrome.tabs.childViewControllers.firstObject.view;
+        SGHarnessSetPaused(YES);   // with no song the bar does not minimize (`nosong`)
         after(0.7, ^{ [list setContentOffset:CGPointMake(0, -list.adjustedContentInset.top) animated:NO]; });
         after(1.0, ^{ fling(chrome, 250); });
         after(1.3, ^{ check(chrome, @"minimizing"); });
@@ -918,6 +920,26 @@ static void after(double seconds, dispatch_block_t block) {
         after(7.8, ^{ fling(chrome, 250); });
         after(7.95, ^{ fling(chrome, -150); });
         after(9.5, ^{ check(chrome, @"after four quick turns"); });
+    }
+    // `nosong`: a fling down with no song in the player leaves the bar as it is, one with a song minimizes it, and the
+    // moment without one between two songs does not move it.
+    if ([mode isEqualToString:@"nosong"]) {
+        UITableView *list = (UITableView *)chrome.tabs.childViewControllers.firstObject.view;
+        void (^expect)(BOOL, NSString *) = ^(BOOL minimized, NSString *moment) {
+            NSLog(@"[harness] nosong: %@ %@: %@", SGRTabBarMinimized() == minimized ? @"  ok  " : @"FAILED", moment, SGRTabBarMinimized() ? @"minimized" : @"expanded");
+        };
+        after(0.7, ^{ [list setContentOffset:CGPointMake(0, -list.adjustedContentInset.top) animated:NO]; });
+        after(1.0, ^{ fling(chrome, 250); });
+        after(2.4, ^{ expect(NO, @"scrolled with no song"); });
+        // Room to scroll again after the report at 2.5 takes the list to its end.
+        after(2.7, ^{ [list setContentOffset:CGPointMake(0, 300) animated:NO]; SGHarnessSetPaused(YES); });
+        after(3.0, ^{ fling(chrome, 250); });
+        after(4.4, ^{ expect(YES, @"scrolled with a song"); });
+        after(4.7, ^{
+            SGHarnessNoSong();
+            SGHarnessSetSong(@"spotify:track:second");
+        });
+        after(6.0, ^{ expect(YES, @"another song started"); });
     }
     // `motion`: a minimize and an expand, each turned back 0.15 s in, and four turns 0.1 s apart, sampled every
     // frame (SGHarnessSampler). No largest step should be much over a spring's, nothing should be made anew while it

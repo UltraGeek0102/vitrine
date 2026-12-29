@@ -49,8 +49,18 @@ static void savedFeeds(void) {
         printf("%s  native saved feeds, launch %d\n", there == kept[i] ? "ok  " : "FAIL", i + 1);
         if (there != kept[i]) failed++;
     }
+    // Hide ads drops them once: as it goes on, and in the first launch of a version that keeps this mark.
+    BOOL ads[] = {NO, YES, YES, NO, YES}, stay[] = {YES, NO, YES, YES, NO};
+    for (int i = 0; i < 5; i++) {
+        [files createDirectoryAtURL:saved withIntermediateDirectories:YES attributes:nil error:NULL];
+        SGSetEnabled(SGKeyHideAds, ads[i]);
+        SGHomeCheckSavedFeeds();
+        BOOL there = [files fileExistsAtPath:saved.path];
+        printf("%s  Hide ads saved feeds, launch %d\n", there == stay[i] ? "ok  " : "FAIL", i + 1);
+        if (there != stay[i]) failed++;
+    }
     [files removeItemAtURL:saved error:NULL];
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:mark];
+    for (NSString *key in @[mark, @"spotifyglass.home.savedWithoutAds", SGKeyHideAds]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
 }
 
 int main(void) {
