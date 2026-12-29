@@ -15,8 +15,8 @@
 UIColor *SGRTabBarColor(void);
 // Black or white on that color, nil without one.
 UIColor *SGRTabBarInk(void);
-// The same color for the glass of what floats at the foot of the screen with the bar, whose text and glyphs are always
-// white: nil for a color that takes black tabs, and for none picked.
+// That color, dark enough for small text, for the glass of what floats at the foot of the screen with the bar, whose text
+// is always white: nil for a color that takes black tabs, and for none picked.
 UIColor *SGRBarColor(void);
 // The appearance the bar and pictures of it are drawn in: light under black tabs, else dark as Spotify is. It is the
 // only thing that colors the tabs that are not open: iOS 27's glass bar ignores unselectedItemTintColor and the item

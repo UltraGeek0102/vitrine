@@ -36,7 +36,13 @@ UIColor *SGRTabBarInk(void) {
 }
 
 UIColor *SGRBarColor(void) {
-    return SGRTabBarInk() == UIColor.whiteColor ? SGRTabBarColor() : nil;
+    static NSInteger madeFor = SGRGlassColorNone;
+    static UIColor *made;
+    NSInteger rgb = colorRGB();
+    if (rgb < 0 || SGRBlackReadsBetter(rgb)) return nil;
+    if (!made || rgb != madeFor) made = SGColorRGB(SGRDarkEnough(rgb));
+    madeFor = rgb;
+    return made;
 }
 
 UIUserInterfaceStyle SGRTabBarStyle(void) {

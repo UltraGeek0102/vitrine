@@ -137,7 +137,7 @@ bar hidden by a page, the player's open and close over the bars, and a regular w
 `color` tints the glass (`Redesigned/Navbar/TabBarColor.m`): none, red, red minimized and expanded again, yellow, another
 tab picked, none again. Each step asks UIKit's platter for the glass it draws with and says ok or FAILED: the tint is there
 after every pass, the bar is in the appearance that draws its tabs in the ink the color needs (light on yellow), and at the end the glass has only the bar's own dark and the tabs are white. `show=<number>` keeps one color for a picture and
-`white` puts a light page under the bars. `ink-check.c` runs the choice of black or white over every color.
+`white` puts a light page under the bars. `ink-check.c` runs the choice of black or white over every color, and the artists' line over the mini player's darker one.
 
 `marquee` puts a title and artists that are too long into the card, plays and pauses, and says ok or FAILED: both lines leave
 their start together, neither leaves while the song is paused, one on its way goes on to its end, and the shorter one waits for

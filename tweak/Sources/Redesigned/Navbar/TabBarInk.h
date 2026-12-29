@@ -25,3 +25,18 @@ static inline double SGRWhiteContrast(long rgb) {
 static inline bool SGRBlackReadsBetter(long rgb) {
     return SGRBlackContrast(rgb) >= SGRWhiteContrast(rgb);
 }
+
+// `rgb` for the panes whose small text is 82% white: in its own hue, as dark as 4.5:1 for that text takes, the color itself when
+// it is that dark already.
+static inline long SGRDarkEnough(long rgb) {
+    const double luminance = 0.112;
+    double has = SGRLuminance(rgb);
+    if (has <= luminance) return rgb;
+    long dark = 0;
+    for (int shift = 16; shift >= 0; shift -= 8) {
+        double value = SGRLinearChannel(rgb >> shift) * luminance / has;
+        value = value <= 0.0031308 ? value * 12.92 : 1.055 * pow(value, 1 / 2.4) - 0.055;
+        dark |= (long)(value * 255) << shift;
+    }
+    return dark;
+}

@@ -2988,7 +2988,7 @@ Glass color, under it, is a row of the accent's circles for the bar, the mini pl
 accent color whatever it is, Blue, Red, Orange, Purple and a custom one (`spotifyglass.redesign.tabbar.color`, -1, -2 or 0xRRGGBB). `TabBarColor.m`
 puts the color in the glass of UIKit's platter as its tint, so it moves and minimizes with it, and draws every tab in black or white, whichever
 has the higher contrast with the color and the darker bubble on it (3.7:1 or more, TabBarInk.h), by giving the bar the light or the dark appearance; the open tab keeps UIKit's bubble and its filled glyph. The mini player, its Jam strip and
-those search fields take the color too (`SGRBarColor`), whatever is behind them. Their text is always white, so a color that takes black tabs stays on the bar alone. It applies at once, and is not
+those search fields take the color too, darkened where it must be for small text to read (`SGRBarColor`), whatever is behind them. Their text is always white, so a color that takes black tabs stays on the bar alone. It applies at once, and is not
 there with an app look on or below iOS 26. Checked against harness/tabbar (`color`, `ink-check.c`).
 On an iPhone Duo, Spotify 9.2.10 uses a `UITabBarController` with UIKit's own bar, which stands at the side of the screen, or at its
 foot with the phone open and upright. There `Navbar/TabBarSystem.x` puts the same choices into the controller's tabs, and TabBar.x draws
