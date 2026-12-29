@@ -1697,7 +1697,7 @@ Redesigned:
                   path, as Spotify's element model is Swift, counted from the last "Disc N" heading above it; a switch on the Albums page), its row's text and hairline
                   after it. A row with a title alone is 52 high, about 61 with an artist under it, and a playlist's 56 with its
                   48 cover: SGRSetRowPadding sets the room Encore's ListRow keeps above and below. The playing row's title and play indicator take the cover's colour in place of the
-                  accent (SGRTintPlayingRow, the playlist page's rows too). With CD cover or Vinyl picked under Album and
+                  accent (SGRTintPlayingRow, the playlist page's rows too), but for a white accent, which every title has. With CD cover or Vinyl picked under Album and
                   playlist covers on Appearance the cover is the square one on albums, playlists, Liked Songs and Local Files, and a disc
                   drawn by the mod (Kit/SGRDiscView.h) slides out once from behind it, the two centered together (editorial mix playlists follow the picker too: with Full width off they show the mix's picture
                   cut square, like any playlist): a bare silver CD, or a

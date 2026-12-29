@@ -432,6 +432,9 @@ static void tintPlaying(NSArray<UIView *> *views, UIColor *field) {
     // Spotify draws the title in the accent the app launched with, which another pick changes only at the next launch.
     CGFloat ar = 0x1E / 255.0, ag = 0xD7 / 255.0, ab = 0x60 / 255.0;
     SGRAccentSwap(&ar, &ag, &ab);
+    // Every title is white: with a white accent its color does not tell the song that plays, and the whole list would be tinted.
+    const CGFloat white[] = {1, 1, 1};
+    if (nearRGB(white, ar, ag, ab)) return;
     UIColor *bright = SGRBrightTint(field), *base = bright ?: [UIColor colorWithRed:ar green:ag blue:ab alpha:1];
     UIColor *next = readableOn(field, base);
     UIColor *tint = bright || next != base ? next : nil;   // nil: the accent as Spotify draws it

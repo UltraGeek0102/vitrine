@@ -68,7 +68,7 @@ UIColor *SGRBrightTint(UIColor *color);
 
 // The track that is playing, which Spotify writes in the accent, takes the page's own color instead: every label
 // under `row` in the accent is set to `field` made bright (SGRBrightTint). A gray field leaves the accent. Either is
-// lightened as far as 4.5:1 on `field` takes. Spotify
+// lightened as far as 4.5:1 on `field` takes. With a white accent nothing is tinted, as every title has its color. Spotify
 // sets the color again whenever the row's state changes, so nothing is kept to put back. The play indicator beside
 // the title is drawn in the same color through a color matrix on its layer, kept until the field changes.
 void SGRTintPlayingRow(UIView *row, UIColor *field);
