@@ -454,3 +454,7 @@ NSString *SGAccount(void) { return @"account"; }
 BOOL SGRSystemTabBarAvailable(void) { return NO; }
 void SGRUIKitTabBarMinimizeChanged(void) {}
 BOOL SGRUIKitTabBarOn(void) { return NO; }
+
+// Theme/AppLook.m, asked by the mini player's rows: the Standard app look.
+@class SGRLook;
+SGRLook *SGRLookNow(void) { return nil; }

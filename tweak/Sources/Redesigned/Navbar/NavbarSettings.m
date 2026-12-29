@@ -789,6 +789,7 @@ static const CGFloat kCheckCenter = 26;   // a 17pt symbol at a row's 16pt margi
     __weak typeof(self) weakSelf = self;
     _color = SGRGlassColorRow(@"Glass color", SGRKeyTabBarColor, SGRKeyTabBarColorCustom, ^{
         SGRRefreshTabBar();
+        SGRRefreshNowPlayingBar();
         [weakSelf showChoices];
     });
     [self showChoices];

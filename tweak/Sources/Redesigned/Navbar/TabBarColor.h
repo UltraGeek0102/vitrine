@@ -7,10 +7,17 @@
 #define SGRKeyTabBarColor @"spotifyglass.redesign.tabbar.color"   // as SGRGlassColorRow stores it, none until picked
 #define SGRKeyTabBarColorCustom @"spotifyglass.redesign.tabbar.color.custom"
 
+// Darken over bright pages: the dark of SGRBarTint, on until switched off. Off, the bars without a color keep the clear
+// glass of the system whatever is behind them, so they look alike.
+#define SGRKeyBarDim @"spotifyglass.redesign.tabbar.dim"
+
 // The color, nil for none picked. An app look draws a plate of its own over the bar, so with one there is none.
 UIColor *SGRTabBarColor(void);
 // Black or white on that color, nil without one.
 UIColor *SGRTabBarInk(void);
+// The same color for the glass of what floats at the foot of the screen with the bar, whose text and glyphs are always
+// white: nil for a color that takes black tabs, and for none picked.
+UIColor *SGRBarColor(void);
 // The appearance the bar and pictures of it are drawn in: light under black tabs, else dark as Spotify is. It is the
 // only thing that colors the tabs that are not open: iOS 27's glass bar ignores unselectedItemTintColor and the item
 // colors of a UITabBarAppearance.
@@ -22,8 +29,12 @@ void SGRInkTabBar(UITabBar *bar);
 // carry. System glass over a white cover is a light gray, on which a white name does not read. Nil below iOS 26, where
 // SGRDarkenGlass does it, and under an app look's own plate.
 UIColor *SGRBarTint(void);
-// Puts it in a pane of SGGlassFor's or takes it out, by what is behind the pane (Core/SGBackdropLuma.h). Cheap when
-// nothing changed: it runs on layout passes.
+// Whether the panes with white text take that dark at all: not with SGRBarColor in them, nor with SGRKeyBarDim off. What is
+// behind them is then not measured.
+BOOL SGRBarDims(void);
+// Puts SGRBarColor in a pane of SGGlassFor's, whatever is behind it. Without one, puts that dark in or takes it out, by
+// what is behind the pane (Core/SGBackdropLuma.h), or leaves it clear (SGRKeyBarDim). Cheap when nothing changed: it runs on
+// layout passes.
 void SGRTintBarGlass(UIView *pane);
 // What the tab bar's glass on `platter` is tinted with: the color picked for it, else the same dark while bright behind,
 // else nil. Tint glass leaves it alone.

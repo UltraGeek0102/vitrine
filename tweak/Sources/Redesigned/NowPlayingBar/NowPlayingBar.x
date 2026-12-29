@@ -1470,7 +1470,7 @@ static void barTextsScrollAgain(void) {
 // swipe to the next page changes nothing. The list keeps other pages beside that window, or hidden in it.
 static void measureText(void) {
     UIView *glass = sg_cardGlass;
-    if (!glass.window || !SGRBarTint()) return;
+    if (!glass.window || !SGRBarDims()) return;
     CGRect part = CGRectNull;
     for (SGRBarText *text in sg_texts) {
         if (text.window != glass.window) continue;

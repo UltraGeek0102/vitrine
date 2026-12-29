@@ -4,6 +4,8 @@
 #import "Settings/SGModPage.h"
 #import "Redesigned/Kit/SGRMiniatures.h"
 #import "Redesigned/Navbar/Navbar.h"
+#import "Redesigned/Navbar/TabBarColor.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "NowPlayingBar.h"
 
 NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
@@ -104,5 +106,14 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
         inlineConnect,
         like,
     ]];
+    // Below iOS 26 the dark is always there, and an app look has a plate of its own over the glass.
+    if (!SGBelowiOS26() && !SGRLookNow()) {
+        SGModRow *dim = SGSwitchRow(@"Darken over bright pages", @"Keeps text on the tab bar and mini player readable", SGRKeyBarDim);
+        dim.changed = ^(BOOL on) {
+            SGRRefreshTabBar();
+            SGRRefreshNowPlayingBar();
+        };
+        [rows addObject:dim];
+    }
     return rows;
 }
