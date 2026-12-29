@@ -36,6 +36,7 @@
 // ElementView > EncoreButton id=ShareButtonNowPlayingView 44x44, ElementView > Queue control
 // id=QueueButtonNowPlaying 47x32 (an 18x18 SPTEncoreIconView id=Encore.IconView glyph, out/rep/ptree.txt:1228-1279).
 #import <substrate.h>
+#import <UIKit/UIGestureRecognizerSubclass.h>
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Headers/SPTEncoreIconView.h"
@@ -663,6 +664,43 @@ static void coverQueue(UIView *queue, UIView *glyph, UIView *arranged) {
         takeTouchesIn(view, &kQueueHitKey, touchSquare(glyph, view));
 }
 
+// A tap on Queue or Lyrics. The player's pans (its list, the pull that closes it, the Canvas) begin about 10 pt from where
+// the finger came down, and a tap with that little drift was lost to them. They wait for this one, which lets go once the
+// finger is kTapDrift away: a pull that starts on the button moves the player from there on.
+static const CGFloat kTapDrift = 20;
+
+@interface SGRTapFirst : UIGestureRecognizer
+@end
+
+@implementation SGRTapFirst {
+    CGPoint _from;
+}
+- (BOOL)shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other {
+    return [other isKindOfClass:UIPanGestureRecognizer.class] && other.view && [self.view isDescendantOfView:(UIView *)other.view];
+}
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    if ([event touchesForGestureRecognizer:self].count > 1) self.state = UIGestureRecognizerStateFailed;
+    else _from = [touches.anyObject locationInView:nil];
+}
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    CGPoint at = [touches.anyObject locationInView:nil];
+    if (hypot(at.x - _from.x, at.y - _from.y) > kTapDrift) self.state = UIGestureRecognizerStateFailed;
+}
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { self.state = UIGestureRecognizerStateRecognized; }
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { self.state = UIGestureRecognizerStateFailed; }
+@end
+
+// For a button that is a control: it goes on taking the tap itself.
+static void tapFirst(UIView *button) {
+    static char kTapFirstKey;
+    if (!button || objc_getAssociatedObject(button, &kTapFirstKey)) return;
+    SGRTapFirst *first = [SGRTapFirst new];
+    first.cancelsTouchesInView = NO;
+    first.delaysTouchesEnded = NO;
+    [button addGestureRecognizer:first];
+    objc_setAssociatedObject(button, &kTapFirstKey, first, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 // Over Spotify's queue button, for the queue in the player (PlayerQueue.h). No control, so that SGRActivate and the
 // landscape player still find Spotify's own, which opens Spotify's page.
 @interface SGRQueueFront : UIView
@@ -676,7 +714,7 @@ static void coverQueue(UIView *queue, UIView *glyph, UIView *arranged) {
     _disc.backgroundColor = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 1 : 0.62];
     _disc.userInteractionEnabled = NO;
     _disc.alpha = 0;
-    [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(sgr_tapped)]];
+    [self addGestureRecognizer:[[SGRTapFirst alloc] initWithTarget:self action:@selector(sgr_tapped)]];
     return self;
 }
 - (void)sgr_tapped {
@@ -1032,6 +1070,7 @@ static SGRQueueBadgeWatcher *sg_badgeWatcher;
     UIView *queueDrawn = CGRectIsEmpty(queueIcon.bounds) ? queue : queueIcon;
     coverQueue(queue, queueDrawn, arrangedAround(queue, host));
     placeQueueFront(queue, queueDrawn);
+    tapFirst(lyrics);
 
     static dispatch_once_t once;
     dispatch_once(&once, ^{

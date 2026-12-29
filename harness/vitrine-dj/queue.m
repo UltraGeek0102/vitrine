@@ -65,7 +65,7 @@ typedef NS_ENUM(NSInteger, Fault) { Works, Refuses, Slow, Silent, Lost };   // S
 @property (nonatomic, copy) NSString *context, *account;
 @property (nonatomic, strong) Read *old;   // what a read gives until staleUntil
 @property (nonatomic) double now, staleUntil, noneUntil, fills, cuts;
-@property (nonatomic) NSUInteger starts;
+@property (nonatomic) NSUInteger starts, reads;
 @property (nonatomic) BOOL cut, jumped;   // until the whole queue is known: the first three songs only, or those queued by hand missing
 @property (nonatomic) BOOL keepsWaiting;   // after a tap on a song that waits, the ones behind it are not marked as queued by hand
 @property (nonatomic) NSUInteger revision, numbers, uids, handUids;
@@ -237,6 +237,7 @@ static Fault pop(NSMutableArray<NSNumber *> *faults) {
     [self after:fault == Slow ? 20 : 0.1 for:owner do:^{ answer(fault != Refuses && fault != Lost && work()); }];
 }
 - (void)read:(void (^)(Read *))done for:(id)owner {
+    self.reads++;
     [self after:0.05 for:owner do:^{ done(self.now < self.noneUntil ? nil : self.now < self.staleUntil ? self.old : [self reading]); }];
 }
 - (void)write:(NSArray<Song *> *)next revision:(NSString *)revision for:(id)owner done:(void (^)(NSError *))done {
@@ -393,6 +394,22 @@ static NSString *saved(NSDictionary *store) {
 }
 
 static NSArray<Song *> *without(Core *core, NSString *song) { return [core.next filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"URI != %@", song]]; }
+
+// Spotify on a busy device: the report after a start has three songs for some seconds, and reading again tells no more.
+static void fewReads(void) {
+    NSMutableDictionary *store = [NSMutableDictionary dictionary];
+    Core *core = withSongs(@[@"w", @"x", @"y", @"z"]);
+    core.cuts = 3.5;
+    id<DJ> dj = DJOpen(core, store, NO);
+    [core run:3];
+    core.reads = 0;
+    [dj start:set()];
+    [core run:3.5];
+    BOOL few = core.reads <= 6;
+    is(few ? @"few" : [NSString stringWithFormat:@"%lu reads", (unsigned long)core.reads], @"few", @"a queue that may lack songs is not read without a pause");
+    [core run:12];
+    is(shown(core), @"- - - - w x y z", @"and the listener's songs are put behind the session once it is whole");
+}
 
 // Another set in the place of the session's songs to come.
 static void putsInPlace(void) {
@@ -1236,6 +1253,7 @@ static void cases(void) {
     [core album];
     [core run:40];
     is([[[shown(core) componentsSeparatedByString:@" "] sortedArrayUsingSelector:@selector(compare:)] componentsJoinedByString:@" "], @"w w x y z", @"also when one was queued during the session and moved behind the other");
+    fewReads();
     putsInPlace();
     takesOut();
     restarts();

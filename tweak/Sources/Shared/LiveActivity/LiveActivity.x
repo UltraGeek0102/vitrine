@@ -169,6 +169,25 @@ static NSString *uriOf(SPTPlayerTrack *track) {
     return [uri isKindOfClass:NSString.class] ? uri : nil;
 }
 
+// What a card asks for a track by: its URI, and after a space its UID when the same song comes before it in `uris`. A URI
+// alone is the first of them, as on a card drawn by a version before this.
+static NSString *cardURI(SPTPlayerTrack *track, NSArray<NSString *> *uris) {
+    NSString *uri = uriOf(track);
+    return [uris containsObject:uri] ? [NSString stringWithFormat:@"%@ %@", uri, track.UID] : uri;
+}
+
+// The track a card asks for. A UID that is no longer up next leaves its URI.
+static SPTPlayerTrack *trackAskedFor(NSString *asked, NSArray<SPTPlayerTrack *> *tracks) {
+    NSArray<NSString *> *parts = [asked componentsSeparatedByString:@" "];
+    SPTPlayerTrack *first = nil;
+    for (SPTPlayerTrack *track in tracks) {
+        if (![uriOf(track) isEqualToString:parts[0]]) continue;
+        if (parts.count < 2 || [track.UID isEqualToString:parts[1]]) return track;
+        if (!first) first = track;
+    }
+    return first;
+}
+
 // The state's first `limit` tracks up next, skipping what is not a track or has no title or URI. The queue can
 // hold hundreds, and the cards show three.
 static NSArray<SPTPlayerTrack *> *upNext(SPTPlayerState *state, NSUInteger limit) {
@@ -464,7 +483,7 @@ static NSInteger update(void) API_AVAILABLE(ios(17.0)) {
         for (SPTPlayerTrack *upcoming in upNext(state, limit)) {
             [titles addObject:upcoming.trackTitle];
             [artists addObject:upcoming.artistName ?: @""];
-            [uris addObject:uriOf(upcoming)];
+            [uris addObject:cardURI(upcoming, uris)];
         }
     }
 
@@ -532,16 +551,13 @@ static void tickSoon(void) API_AVAILABLE(ios(17.0)) {
     });
 }
 
-// A tap on a track up next: skips ahead to it, found again by its URI in case the queue moved since
-// the card was drawn. NO while nothing is up next, as at a launch in the background.
+// A tap on a track up next: skips ahead to it, found again in case the queue moved since the card
+// was drawn (trackAskedFor). NO while nothing is up next, as at a launch in the background.
 static BOOL playQueued(NSString *uri) {
     id<SPTPlayer> player = songPlayer();
-    SPTPlayerTrack *target = nil;
     NSArray<SPTPlayerTrack *> *tracks = upNext(player.state, NSUIntegerMax);
     if (!tracks.count) return NO;
-    for (SPTPlayerTrack *track in tracks) {
-        if ([uriOf(track) isEqualToString:uri]) { target = track; break; }
-    }
+    SPTPlayerTrack *target = trackAskedFor(uri, tracks);
     if (!target || ![player respondsToSelector:@selector(skipToNextTrackWithOptions:track:)]) {
         SGLog(@"live activity: cannot play %@ (in the queue: %@, player %@)", uri, target ? @"yes" : @"no", player ? NSStringFromClass([player class]) : @"nil");
         return YES;

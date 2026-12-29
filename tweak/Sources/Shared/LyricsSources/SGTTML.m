@@ -324,10 +324,17 @@ typedef NS_ENUM(NSInteger, SGTTMLPart) {
         _asideText = [NSMutableString string];
         return;
     }
-    if ([role isEqualToString:@"x-bg"] && !_backing) {
-        _backing = [SGTTMLContainer new];
-        _backing.begins = msOfClock(attributes[@"begin"]);
-        _backing.ends = msOfClock(attributes[@"end"]);
+    if ([role isEqualToString:@"x-bg"] && !_bgDepth) {
+        NSInteger ends = msOfClock(attributes[@"end"]);
+        // A line can have more than one, before and after its words: one backing, its words in the document's order.
+        if (_backing) {
+            [_backing settleTo:_backing.ends >= 0 ? _backing.ends : _lineEnd];
+            _backing.spaced = YES;
+        } else {
+            _backing = [SGTTMLContainer new];
+            _backing.begins = msOfClock(attributes[@"begin"]);
+        }
+        _backing.ends = ends;
         [_stack addObject:_backing];
         _bgDepth = _spanDepth;
         return;

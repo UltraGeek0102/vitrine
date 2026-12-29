@@ -229,7 +229,8 @@ static BOOL arrived(NSArray *song, NSCountedSet<NSString *> *queued) {
         over = YES;
         self->_asking = NO;
         then(answer);
-        if (self->_again && !self->_asking) [self look];
+        // While the queue may lack songs a read tells no more: the next report or the end of kNew looks again.
+        if (self->_again && !self->_asking && ![self mayLack:self->_last]) [self look];
     };
     what(end);
     [_player after:kLimit do:^{ end(NSNull.null); }];

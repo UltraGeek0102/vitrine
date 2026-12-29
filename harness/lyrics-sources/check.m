@@ -529,6 +529,10 @@ static void checkUntimed(void) {
     CHECK([SGKaraokeLineText(line) isEqualToString:@"red"] && [SGKaraokeLineText(line.backing) isEqualToString:@"(ooh)"]);
     line = lineOf(@SPAN("1.0", "2.0", "red") "<span ttm:role=\"x-bg\" begin=\"3.0\" end=\"4.0\">(ooh)</span>");
     CHECK(line.backing.start == 3000);
+    // Backing vocals before the words and after them are one backing, and none of theirs is the line's.
+    line = lineOf(@"<span ttm:role=\"x-bg\">" SPAN("1.0", "1.5", "(hey)") "</span>" SPAN("2.0", "3.0", "red") "<span ttm:role=\"x-bg\">(" SPAN("3.0", "3.5", "ooh") " " SPAN("3.5", "4.0", "aah") ")</span>");
+    CHECK([SGKaraokeLineText(line) isEqualToString:@"red"] && line.words.count == 1);
+    CHECK([SGKaraokeLineText(line.backing) isEqualToString:@"(hey) (ooh aah)"] && line.backing.start == 1000 && line.backing.end == 4000);
 }
 
 static void checkBackingOnly(void) {

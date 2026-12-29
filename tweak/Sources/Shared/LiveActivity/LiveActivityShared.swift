@@ -19,7 +19,7 @@ struct SGLyricsAttributes: ActivityAttributes {
     struct Track: Codable, Hashable {
         var title: String
         var artist: String
-        // What a tap on the track asks the player for.
+        // What a tap on the track asks the player for: LiveActivity.x's cardURI.
         var uri: String
     }
 

@@ -10,10 +10,12 @@
 #import "Connect.h"
 
 // A resolve that fails or finds nothing to send to is tried again kFirstRetry later, doubling up to
-// kLastRetry, and waits while Spotify is in the background. A browse that fails is tried
+// kLastRetry, and waits while Spotify is in the background. After kResolveTries, some three minutes, it waits until
+// Spotify next comes to the front or Bonjour finds the receiver anew. A browse that fails is tried
 // again after kFirstBrowseRetry, doubling up to kLastBrowseRetry, and then not until Spotify next comes to the front:
 // with Local Network denied it fails each time.
 static const NSTimeInterval kResolveTimeout = 5, kFirstRetry = 2, kLastRetry = 30, kFirstBrowseRetry = 3, kLastBrowseRetry = 48;
+static const NSUInteger kResolveTries = 8;
 
 // The address with the mDNS port, or nil for one no query can go to: unspecified, loopback, multicast.
 static NSData *queryAddress(NSData *data) {
@@ -47,8 +49,8 @@ static NSData *queryAddress(NSData *data) {
     BOOL _failed;
     NSTimeInterval _browseRetry;
     NSMutableDictionary<NSString *, NSNetService *> *_services;
-    NSMutableDictionary<NSString *, NSNumber *> *_retries;
-    NSMutableSet<NSString *> *_waiting; // the receivers whose retry came due in the background
+    NSMutableDictionary<NSString *, NSNumber *> *_retries; // how many a receiver has had in a row
+    NSMutableSet<NSString *> *_waiting; // the receivers to try when Spotify comes to the front
 }
 
 - (void)start {
@@ -69,7 +71,10 @@ static NSData *queryAddress(NSData *data) {
     }
     NSSet<NSString *> *waiting = _waiting;
     _waiting = [NSMutableSet set];
-    for (NSString *name in waiting) [self resolveAgain:_services[name]];
+    for (NSString *name in waiting) {
+        [_retries removeObjectForKey:name];
+        [self resolveAgain:_services[name]];
+    }
 }
 
 - (void)forget:(NSString *)name {
@@ -134,9 +139,14 @@ static NSData *queryAddress(NSData *data) {
 
 - (void)retry:(NSNetService *)service {
     NSString *name = service.name;
-    NSNumber *last = _retries[name];
-    NSTimeInterval delay = last ? MIN(last.doubleValue * 2, kLastRetry) : kFirstRetry;
-    _retries[name] = @(delay);
+    NSUInteger had = _retries[name].unsignedIntegerValue;
+    if (had >= kResolveTries) {
+        SGLog(@"connect: a receiver did not answer %lu times, again when Spotify next comes to the front", (unsigned long)had + 1);
+        [_waiting addObject:name];
+        return;
+    }
+    _retries[name] = @(had + 1);
+    NSTimeInterval delay = MIN(kFirstRetry * (1 << had), kLastRetry);
     __weak SGConnectBrowser *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         SGConnectBrowser *browser = weakSelf;

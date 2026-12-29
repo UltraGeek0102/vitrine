@@ -221,6 +221,10 @@ come late, out of order, or not at all.
   seeks for is seeked directly after a second, and that the slider lets go once the position is there. The
   log ends with `seek checks: n of 9 right -- PASS` or `FAIL`.
 
+- `drift` drags a finger 14 pt over Queue and over Lyrics, which must still be a tap, and 150 pt, which must be the pull that
+  closes the player and no tap. Once with the list's own pan and once with a pan around the list instead. The log ends with
+  `drift checks: n of 14 right -- PASS` or `FAIL`.
+
 `HARNESS_VOLUME=0` leaves out the volume row that the phone has and the tree does not.
 
 A screen recording is the way to see a move:

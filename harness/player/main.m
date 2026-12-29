@@ -65,6 +65,7 @@
 #import "Redesigned/Player/SGRLyricLine.h"
 #import "Core/SGLanguage.h"
 #import "Redesigned/Kit/SGRGlyph.h"
+#import "Redesigned/Kit/SGRRestyle.h"
 #import "Shared/Haptics/Haptics.h"
 
 void SGRHarnessPlayFrom(NSInteger ms);
@@ -661,6 +662,8 @@ static UIViewController *playerPage(void) {
     UIViewController *_bar;
     UICollectionView *_covers;
     UIScrollView *_list;
+    NSUInteger _pulls, _queueTaps;   // of the drift checks
+    CGFloat _pulled;
     UIView *_plane, *_host;
     UIViewController *_background;
     UIView *_tilt;
@@ -905,6 +908,7 @@ static UIViewController *playerPage(void) {
     else if ([scenario() isEqualToString:@"title"]) [self runTitleChecks];
     else if ([scenario() isEqualToString:@"rows"]) [self runRowsChecks];
     else if ([scenario() isEqualToString:@"scroll"]) [self runScrollChecks];
+    else if ([scenario() isEqualToString:@"drift"]) [self runDriftChecks];
     else if ([scenario() isEqualToString:@"landscape"]) [self runLandscape];
     else if ([scenario() isEqualToString:@"indicator"]) [self runIndicatorChecks];
     else if ([scenario() isEqualToString:@"turnedtitle"]) [self runTurnedTitleChecks];
@@ -2400,6 +2404,58 @@ static CGFloat hillHeight(UIView *view, NSString *ivar) {
                       SGRPlayerField().motionHeld ? @"held" : @"moving", hillHeight(hills, @"_frontShape")]];
         NSLog(@"[harness] visualizer checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks,
               self->_failures ? @"FAIL" : @"PASS");
+    });
+}
+
+- (void)queueTapped { _queueTaps++; }
+
+- (void)driftPulled:(UIPanGestureRecognizer *)pull {
+    if (pull.state == UIGestureRecognizerStateBegan) _pulls++;
+    _pulled = MAX(_pulled, [pull translationInView:nil].y);
+}
+
+// A finger on Queue or Lyrics that drifts is still a tap; one that goes on is the pull that closes the player: the
+// list's own pan first, then one around the list with the list's off.
+- (void)runDriftChecks {
+    static char queueKey;
+    UIView *footer = _units[5].view;
+    [_list.panGestureRecognizer addTarget:self action:@selector(driftPulled:)];
+    UIPanGestureRecognizer *closing = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(driftPulled:)];
+    after(2.5, ^{   // with no songs to come the button's own action runs, which opens Spotify's page
+        [(UIControl *)SGRFindByIdentifier(footer, @"QueueButtonNowPlaying", &queueKey) addTarget:self action:@selector(queueTapped) forControlEvents:UIControlEventTouchUpInside];
+    });
+    NSArray *steps = @[@[@"queue, still", @YES, @0, @YES],
+                       @[@"queue, 14 pt down", @YES, @14, @YES], @[@"queue, 14 pt up", @YES, @-14, @YES],
+                       @[@"queue, pulled", @YES, @150, @NO],
+                       @[@"lyrics, 14 pt down", @NO, @14, @YES], @[@"lyrics, 14 pt up", @NO, @-14, @YES],
+                       @[@"lyrics, pulled", @NO, @150, @NO]];
+    NSUInteger each = steps.count;
+    steps = [steps arrayByAddingObjectsFromArray:steps];
+    [steps enumerateObjectsUsingBlock:^(NSArray *step, NSUInteger i, BOOL *stop) {
+        BOOL queue = [step[1] boolValue], taps = [step[3] boolValue];
+        __block BOOL open;
+        after(3 + 2 * i, ^{
+            if (i == each) {
+                self->_list.panGestureRecognizer.enabled = NO;
+                [self->_list.superview addGestureRecognizer:closing];
+            }
+            UIView *view = queue ? SGRFindByIdentifier(footer, @"QueueButtonNowPlaying", &queueKey) : (UIView *)SGRPlayerLyricsGlyphIn(footer);
+            open = SGRPlayerLyricsOpen();
+            self->_pulls = 0;
+            self->_pulled = 0;
+            self->_queueTaps = 0;
+            CGPoint at = [view convertPoint:CGPointMake(CGRectGetMidX(view.bounds), CGRectGetMidY(view.bounds)) toView:nil];
+            NSLog(@"[harness] drift: %@ at %@ lands on %@", step[0], NSStringFromCGPoint(at), NSStringFromClass([self.window hitTest:at withEvent:nil].class));
+            SGHarnessDrag(self.window, at, CGPointMake(at.x, at.y + [step[2] doubleValue]), 0.25);
+        });
+        after(3 + 2 * i + 1.5, ^{
+            BOOL turned = queue ? self->_queueTaps == 1 : open != SGRPlayerLyricsOpen();
+            [self expect:turned == taps && (self->_pulls > 0) != taps && (taps || self->_pulled > 100) step:[step[0] stringByAppendingString:i < each ? @", the list's pan" : @", a pan around it"]
+                  detail:[NSString stringWithFormat:@"%@, %lu pulls, %.0f pt", turned ? @"tapped" : @"not tapped", (unsigned long)self->_pulls, self->_pulled]];
+        });
+    }];
+    after(3 + 2 * steps.count, ^{
+        NSLog(@"[harness] drift checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks, self->_failures ? @"FAIL" : @"PASS");
     });
 }
 
